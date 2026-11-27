@@ -190,9 +190,11 @@ class Subscription(TimestampMixin, Base):
     current_period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     classes_used_this_period: Mapped[int] = mapped_column(Integer, default=0)
     freeze_days_used_this_year: Mapped[int] = mapped_column(Integer, default=0)
+    freeze_starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     frozen_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     auto_renew: Mapped[bool] = mapped_column(Boolean, default=True)
     cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, default=False)
+    cancels_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     customer: Mapped[Customer] = relationship(back_populates="subscriptions")
     plan: Mapped[Plan] = relationship()

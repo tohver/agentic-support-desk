@@ -29,6 +29,8 @@ DATE_FIELDS = {
     "current_period_start",
     "current_period_end",
     "frozen_until",
+    "freeze_starts_at",
+    "cancels_at",
     "starts_at",
     "cancelled_at",
     "closed_at",
