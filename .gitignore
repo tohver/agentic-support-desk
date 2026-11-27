@@ -22,3 +22,4 @@ htmlcov/
 reports/**/*.raw.json
 reports/bench_raw/
 .cache/
+/review/
