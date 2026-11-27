@@ -11,11 +11,14 @@ LangChain-supported provider works if its integration package and key are instal
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any
 
+import httpx
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
+from langchain_core.runnables import Runnable
 
 from support_agent.config import (
     PROFILE_DEFAULT_MODELS,
@@ -28,6 +31,24 @@ from support_agent.config import (
 from support_agent.rag.embeddings import HashingEmbeddings, LocalEmbeddings
 
 OPENAI_COMPATIBLE = {ModelProfile.GATEWAY.value, ModelProfile.OPENAI.value}
+
+
+# Errors worth retrying that the provider SDKs do not retry themselves. Seen on the Gateway
+# proxy: an occasional response body with trailing data ("JSONDecodeError: Extra data").
+TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
+    json.JSONDecodeError,
+    httpx.TransportError,
+    TimeoutError,
+)
+
+
+def resilient[I, O](runnable: Runnable[I, O], attempts: int = 3) -> Runnable[I, O]:
+    """Wrap a model/chain with retries (exponential backoff with jitter) on transient errors."""
+    return runnable.with_retry(
+        retry_if_exception_type=TRANSIENT_ERRORS,
+        wait_exponential_jitter=True,
+        stop_after_attempt=attempts,
+    )
 
 
 class ModelConfigError(RuntimeError):
