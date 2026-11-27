@@ -1,0 +1,223 @@
+"""Single factory for chat models and embeddings.
+
+This is the only module that reads API keys and base URLs. Every other module asks for a model by
+*tier* (`Tier.SMALL` / `Tier.LARGE`) and never knows which provider is behind it.
+
+Model names can be plain (`gpt-5.5`, resolved through the active `MODEL_PROFILE`) or qualified as
+`provider:model` (e.g. `anthropic:claude-sonnet-5-5`, `openai:gpt-5.5`), which switches the provider
+for that tier only. Unknown providers are delegated to LangChain's `init_chat_model`, so any
+LangChain-supported provider works if its integration package and key are installed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from langchain_core.embeddings import Embeddings
+from langchain_core.language_models import BaseChatModel
+
+from support_agent.config import (
+    PROFILE_DEFAULT_MODELS,
+    EmbeddingProfile,
+    ModelProfile,
+    Settings,
+    Tier,
+    get_settings,
+)
+from support_agent.rag.embeddings import HashingEmbeddings, LocalEmbeddings
+
+OPENAI_COMPATIBLE = {ModelProfile.GATEWAY.value, ModelProfile.OPENAI.value}
+
+
+class ModelConfigError(RuntimeError):
+    """Raised when the active profile lacks a key or names an unusable model."""
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    """Resolved model: provider, model name and endpoint (never the key)."""
+
+    tier: str
+    provider: str
+    model: str
+    base_url: str | None
+
+    @property
+    def label(self) -> str:
+        return f"{self.provider}:{self.model}"
+
+
+def _endpoint(provider: str, settings: Settings) -> tuple[str | None, str | None]:
+    """Return (api_key, base_url) for an OpenAI-compatible or Anthropic provider."""
+    if provider == ModelProfile.GATEWAY:
+        key = settings.gateway_api_key
+        return (key.get_secret_value() if key else None, settings.gateway_base_url)
+    if provider == ModelProfile.OPENAI:
+        key = settings.openai_api_key
+        return (key.get_secret_value() if key else None, settings.openai_base_url)
+    if provider == ModelProfile.ANTHROPIC:
+        key = settings.anthropic_api_key
+        return (key.get_secret_value() if key else None, None)
+    return (None, None)
+
+
+def _key_var(provider: str) -> str:
+    return f"{provider.upper()}_API_KEY"
+
+
+def resolve_model(tier: Tier, settings: Settings | None = None) -> ModelSpec:
+    settings = settings or get_settings()
+    configured = settings.model_small if tier is Tier.SMALL else settings.model_large
+    name = configured or PROFILE_DEFAULT_MODELS[settings.model_profile][tier]
+    provider = settings.model_profile.value
+    if ":" in name:
+        provider, name = name.split(":", 1)
+    _, base_url = _endpoint(provider, settings)
+    return ModelSpec(tier=tier.value, provider=provider, model=name, base_url=base_url)
+
+
+def _is_openai_reasoning_model(model: str) -> bool:
+    return model.startswith(("gpt-5", "o1", "o3", "o4"))
+
+
+def chat_model(
+    tier: Tier,
+    *,
+    temperature: float | None = 0.0,
+    settings: Settings | None = None,
+    **kwargs: Any,
+) -> BaseChatModel:
+    """Build a chat model for a tier. `temperature=None` keeps the provider default."""
+    settings = settings or get_settings()
+    spec = resolve_model(tier, settings)
+    metadata = {"model_profile": settings.model_profile.value, "model": spec.label, "tier": tier}
+    tags = [f"tier:{tier.value}", f"model:{spec.label}"]
+    common: dict[str, Any] = {
+        "timeout": settings.llm_timeout_s,
+        "max_retries": settings.llm_max_retries,
+        "metadata": metadata,
+        "tags": tags,
+    }
+
+    if spec.provider in OPENAI_COMPATIBLE:
+        from langchain_openai import ChatOpenAI
+
+        api_key, base_url = _endpoint(spec.provider, settings)
+        if not api_key:
+            raise ModelConfigError(f"{_key_var(spec.provider)} is not set")
+        params: dict[str, Any] = {"model": spec.model, "api_key": api_key, **common}
+        if base_url:
+            params["base_url"] = base_url
+        effort = settings.reasoning_effort_small
+        if tier is Tier.LARGE:
+            effort = settings.reasoning_effort_large
+        if _is_openai_reasoning_model(spec.model):
+            if effort:
+                params["reasoning_effort"] = effort
+            # Reasoning models accept a temperature only with reasoning disabled.
+            if temperature is not None and effort == "none":
+                params["temperature"] = temperature
+        elif temperature is not None:
+            params["temperature"] = temperature
+        return ChatOpenAI(**params, **kwargs)
+
+    if spec.provider == ModelProfile.ANTHROPIC:
+        from langchain_anthropic import ChatAnthropic
+
+        api_key, _ = _endpoint(spec.provider, settings)
+        if not api_key:
+            raise ModelConfigError("ANTHROPIC_API_KEY is not set")
+        anthropic_params: dict[str, Any] = {
+            "model": spec.model,
+            "api_key": api_key,
+            "max_tokens": 4096,
+            **common,
+        }
+        if temperature is not None:
+            anthropic_params["temperature"] = temperature
+        return ChatAnthropic(**anthropic_params, **kwargs)
+
+    # Any other LangChain provider ("google_genai:...", "mistralai:...", ...): its integration
+    # package reads its own key variable.
+    from langchain.chat_models import init_chat_model
+
+    try:
+        model = init_chat_model(
+            spec.model, model_provider=spec.provider, temperature=temperature, **common, **kwargs
+        )
+    except Exception as exc:  # provider package missing or key not set
+        raise ModelConfigError(f"cannot build {spec.label}: {exc}") from exc
+    if not isinstance(model, BaseChatModel):
+        raise ModelConfigError(f"{spec.label} is not a chat model")
+    return model
+
+
+def embedding_profile(settings: Settings | None = None) -> EmbeddingProfile:
+    settings = settings or get_settings()
+    if settings.embedding_profile is not EmbeddingProfile.AUTO:
+        return settings.embedding_profile
+    if settings.model_profile.value in OPENAI_COMPATIBLE:
+        return EmbeddingProfile(settings.model_profile.value)
+    # Non-OpenAI chat profile: use OpenAI embeddings if a key exists, otherwise a local model.
+    if settings.openai_api_key:
+        return EmbeddingProfile.OPENAI
+    if settings.gateway_api_key:
+        return EmbeddingProfile.GATEWAY
+    return EmbeddingProfile.LOCAL
+
+
+def embedding_identity(settings: Settings | None = None) -> str:
+    """Identifier stored with the vector index; a mismatch means the index must be rebuilt."""
+    settings = settings or get_settings()
+    profile = embedding_profile(settings)
+    if profile is EmbeddingProfile.LOCAL:
+        return f"local:{settings.local_embedding_model}:{settings.embedding_dimensions}"
+    if profile is EmbeddingProfile.FAKE:
+        return f"fake:hashing:{settings.embedding_dimensions}"
+    # Gateway proxies OpenAI, so both produce identical vectors for the same model.
+    return f"openai:{settings.embedding_model}:{settings.embedding_dimensions}"
+
+
+def embeddings(settings: Settings | None = None) -> Embeddings:
+    settings = settings or get_settings()
+    profile = embedding_profile(settings)
+    if profile is EmbeddingProfile.FAKE:
+        return HashingEmbeddings(settings.embedding_dimensions)
+    if profile is EmbeddingProfile.LOCAL:
+        return LocalEmbeddings(settings.local_embedding_model, settings.embedding_dimensions)
+
+    from langchain_openai import OpenAIEmbeddings
+
+    api_key, base_url = _endpoint(profile.value, settings)
+    if not api_key:
+        raise ModelConfigError(f"{_key_var(profile.value)} is not set (needed for embeddings)")
+    params: dict[str, Any] = {
+        "model": settings.embedding_model,
+        "dimensions": settings.embedding_dimensions,
+        "api_key": api_key,
+        "chunk_size": 100,  # batch size per request
+        "max_retries": settings.llm_max_retries,
+        # Send raw strings: proxies do not always accept pre-tokenised input.
+        "check_embedding_ctx_length": False,
+    }
+    if base_url:
+        params["base_url"] = base_url
+    return OpenAIEmbeddings(**params)
+
+
+def describe(settings: Settings | None = None) -> dict[str, Any]:
+    """Human-readable summary of the active configuration (no secrets)."""
+    settings = settings or get_settings()
+    out: dict[str, Any] = {"model_profile": settings.model_profile.value}
+    for tier in Tier:
+        spec = resolve_model(tier, settings)
+        out[f"model_{tier.value}"] = spec.label
+        out[f"base_url_{tier.value}"] = spec.base_url or "(provider default)"
+    eprofile = embedding_profile(settings)
+    out["embedding_profile"] = eprofile.value
+    out["embedding"] = embedding_identity(settings)
+    if eprofile.value in OPENAI_COMPATIBLE:
+        out["embedding_base_url"] = _endpoint(eprofile.value, settings)[1] or "(provider default)"
+    out["reranker"] = f"{settings.reranker.value}:{settings.reranker_model}"
+    return out

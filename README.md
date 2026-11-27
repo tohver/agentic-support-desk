@@ -1,0 +1,43 @@
+# Support Decision Agent
+
+Production-style multi-agent customer support for **PulseFit**, a fictional fitness-club chain.
+A LangGraph supervisor classifies each ticket, then answers from the knowledge base (hybrid RAG with
+re-ranking and calibrated confidence), performs account operations through customer-bound tools with
+human-in-the-loop confirmation, or escalates with a structured hand-off, and remembers customers
+across sessions.
+
+> Work in progress: milestone status is tracked in the project's progress log. Results, diagrams and
+> the demo will be added as milestones complete.
+
+## Stack
+
+Python 3.14 · LangGraph 1.2 · LangChain 1.5 · PostgreSQL 18 + pgvector 0.8 (HNSW, full-text search,
+checkpointer, memory store) · SQLAlchemy 2.1 + Alembic · FastAPI · FastMCP 4 · sentence-transformers
+cross-encoder · Langfuse · Streamlit · uv, ruff, mypy (strict), pytest.
+
+## Model connection profiles
+
+One variable selects how models are reached; all clients are built in `src/support_agent/llm.py`.
+
+| `MODEL_PROFILE` | Endpoint | Key |
+|---|---|---|
+| `gateway` (default) | `https://gateway.example/v1` (OpenAI-compatible proxy) | `GATEWAY_API_KEY` |
+| `openai` | OpenAI API (optional `OPENAI_BASE_URL`) | `OPENAI_API_KEY` |
+| `anthropic` | Anthropic API for chat; embeddings via OpenAI key or local model | `ANTHROPIC_API_KEY` |
+
+Any tier can point at another provider: `MODEL_LARGE=anthropic:claude-sonnet-5-5`.
+Defaults: small `gpt-5.4-mini`, large `gpt-5.5`, embeddings `text-embedding-3-small` @ 512 dims.
+
+## Quick start
+
+```bash
+cp .env.example .env                     # fill in one profile
+docker compose up -d db                  # PostgreSQL 18 + pgvector
+uv sync --all-groups
+uv run python scripts/check_models.py    # verifies profile, models, embeddings, reranker
+uv run pytest                            # deterministic tests, no API key needed
+```
+
+## License
+
+MIT

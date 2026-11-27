@@ -1,0 +1,117 @@
+"""Application settings loaded from environment variables (and `.env`).
+
+Only `support_agent.llm` may read API keys and base URLs from these settings.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+class ModelProfile(StrEnum):
+    """How chat models (and by default embeddings) are reached."""
+
+    GATEWAY = "gateway"  # OpenAI models through the OpenAI-compatible proxy
+    OPENAI = "openai"  # direct OpenAI API
+    ANTHROPIC = "anthropic"  # direct Anthropic API for chat; embeddings from EMBEDDING_PROFILE
+
+
+class EmbeddingProfile(StrEnum):
+    """Where embeddings come from. `auto` = the chat profile if it is OpenAI-compatible."""
+
+    AUTO = "auto"
+    GATEWAY = "gateway"
+    OPENAI = "openai"
+    LOCAL = "local"  # sentence-transformers model, zero API cost
+    FAKE = "fake"  # deterministic hashing embeddings (tests, offline demos)
+
+
+class RerankerKind(StrEnum):
+    LOCAL = "local"  # cross-encoder via sentence-transformers
+    LLM = "llm"  # small chat model scores the candidates
+    NONE = "none"  # keep the fused order
+    FAKE = "fake"  # lexical overlap (tests)
+
+
+class Tier(StrEnum):
+    SMALL = "small"
+    LARGE = "large"
+
+
+# Default model names per profile; each can be overridden with MODEL_SMALL / MODEL_LARGE.
+# Verified against the Gateway proxy on 2026-11-27 (series 6 not enabled, series 5 available).
+PROFILE_DEFAULT_MODELS: dict[ModelProfile, dict[Tier, str]] = {
+    ModelProfile.GATEWAY: {Tier.SMALL: "gpt-5.4-mini", Tier.LARGE: "gpt-5.5"},
+    ModelProfile.OPENAI: {Tier.SMALL: "gpt-5.4-mini", Tier.LARGE: "gpt-5.5"},
+    ModelProfile.ANTHROPIC: {Tier.SMALL: "claude-haiku-5-5", Tier.LARGE: "claude-sonnet-5-5"},
+}
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # --- model connection profile -------------------------------------------------------
+    model_profile: ModelProfile = ModelProfile.GATEWAY
+    gateway_api_key: SecretStr | None = None
+    gateway_base_url: str = "https://gateway.example/v1"
+    openai_api_key: SecretStr | None = None
+    openai_base_url: str | None = None
+    anthropic_api_key: SecretStr | None = None
+
+    # A model name may be plain ("gpt-5.5", uses the active profile) or "provider:model"
+    # (e.g. "anthropic:claude-sonnet-5-5"), which selects that provider for this tier only.
+    model_small: str | None = None
+    model_large: str | None = None
+    # Reasoning effort for OpenAI reasoning models ("none" allows temperature control).
+    reasoning_effort_small: str | None = "none"
+    reasoning_effort_large: str | None = "low"
+    llm_timeout_s: float = 60.0
+    llm_max_retries: int = 2
+
+    embedding_profile: EmbeddingProfile = EmbeddingProfile.AUTO
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dimensions: int = 512
+    local_embedding_model: str = "BAAI/bge-small-en-v1.5"
+
+    reranker: RerankerKind = RerankerKind.LOCAL
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
+
+    # --- storage --------------------------------------------------------------------------
+    database_url: str = "postgresql+psycopg://support:support@localhost:5432/support"
+
+    # --- service --------------------------------------------------------------------------
+    default_tenant: str = "pulsefit"
+    jwt_secret: SecretStr = SecretStr("dev-only-change-me")
+    jwt_algorithm: str = "HS256"
+    rate_limit_per_minute: int = 30
+    log_level: str = "INFO"
+
+    # --- tracing --------------------------------------------------------------------------
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_host: str | None = Field(default=None, alias="LANGFUSE_HOST")
+
+    environment: Literal["dev", "test", "prod"] = "dev"
+
+    @property
+    def psycopg_dsn(self) -> str:
+        """Plain libpq DSN (used by LangGraph's PostgresSaver/PostgresStore)."""
+        return self.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
