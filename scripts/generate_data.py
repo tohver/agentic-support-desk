@@ -539,29 +539,121 @@ class TicketText(BaseModel):
     summary: str = Field(description="one-sentence neutral summary of issue and outcome")
 
 
-TICKET_SCENARIOS: list[tuple[str, str, str]] = [
-    # (category, situation, outcome)
-    ("login", "cannot log in, forgot password", "resolved"),
-    ("login", "account locked after several wrong passwords", "resolved"),
-    ("bookings", "wants to cancel tomorrow's yoga class", "resolved"),
-    ("bookings", "asks why a late cancellation fee was charged", "resolved"),
-    ("bookings", "class full, asks about the waitlist", "resolved"),
-    ("billing", "charged twice this month, angry", "resolved"),
-    ("billing", "payment failed, account blocked, wants to pay", "resolved"),
-    ("refunds", "wants a refund of 3 months because they did not go", "escalated"),
-    ("refunds", "asks for refund of unused personal training sessions", "escalated"),
-    ("membership", "wants to freeze membership for a 3-week trip", "resolved"),
-    ("membership", "wants to cancel membership", "resolved"),
-    ("membership", "account blocked for sharing QR code, disputes it", "escalated"),
-    ("plans", "asks difference between Plus and Premium", "resolved"),
-    ("plans", "wants to upgrade to Premium for reformer pilates", "resolved"),
-    ("partners", "partner club refused check-in", "escalated"),
-    ("privacy", "requests a copy of their personal data", "resolved"),
-    ("app", "app crashes on Android when opening bookings", "resolved"),
-    ("clubs", "lost a jacket in the changing room", "resolved"),
-    ("clubs", "injured on a treadmill, wants compensation", "escalated"),
-    ("promotions", "referral free month not applied", "resolved"),
+class PolicyCheck(BaseModel):
+    consistent: bool = Field(description="true if the reply agrees with every policy fact")
+    issues: list[str] = Field(description="each statement that contradicts or goes beyond facts")
+
+
+# (category, situation, outcome, KB article slugs whose facts the reply must respect)
+TICKET_SCENARIOS: list[tuple[str, str, str, list[str]]] = [
+    ("login", "cannot log in, forgot password", "resolved", ["reset-password"]),
+    (
+        "login",
+        "account locked after several wrong passwords",
+        "resolved",
+        ["account-locked-after-attempts"],
+    ),
+    (
+        "bookings",
+        "wants to cancel a yoga class that starts in two days",
+        "resolved",
+        ["cancel-a-booking"],
+    ),
+    (
+        "bookings",
+        "asks why a late cancellation fee was charged",
+        "resolved",
+        ["cancel-a-booking", "refund-late-cancel-fee"],
+    ),
+    ("bookings", "class full, asks about the waitlist", "resolved", ["waitlist"]),
+    (
+        "billing",
+        "charged twice this month, angry",
+        "resolved",
+        ["duplicate-charge", "refund-timeline"],
+    ),
+    (
+        "billing",
+        "payment failed, account blocked, wants to pay",
+        "resolved",
+        ["failed-payment", "blocked-account-help"],
+    ),
+    (
+        "refunds",
+        "wants a refund of 3 months of fees because they did not go",
+        "escalated",
+        ["refund-policy"],
+    ),
+    (
+        "refunds",
+        "asks for refund of unused personal training sessions",
+        "escalated",
+        ["refund-personal-training", "refund-policy"],
+    ),
+    (
+        "membership",
+        "wants to freeze membership for a 3-week trip",
+        "resolved",
+        ["freeze-membership"],
+    ),
+    ("membership", "wants to cancel membership", "resolved", ["cancel-membership"]),
+    (
+        "membership",
+        "account blocked for sharing QR code, disputes it",
+        "escalated",
+        ["blocked-account-help", "family-and-shared-accounts"],
+    ),
+    ("plans", "asks difference between Plus and Premium", "resolved", ["plans-overview"]),
+    (
+        "plans",
+        "wants to upgrade to Premium for reformer pilates",
+        "resolved",
+        ["upgrade-plan", "class-types"],
+    ),
+    ("partners", "partner club refused check-in", "escalated", ["partner-checkin-problems"]),
+    ("privacy", "requests a copy of their personal data", "resolved", ["data-export"]),
+    ("app", "app crashes on Android when opening bookings", "resolved", ["app-crashes"]),
+    ("clubs", "lost a jacket in the changing room", "resolved", ["lockers"]),
+    ("clubs", "injured on a treadmill, wants compensation", "escalated", ["injury-in-club"]),
+    ("promotions", "referral free month not applied", "resolved", ["refer-a-friend"]),
 ]
+
+OUTCOME_RULES = {
+    "resolved": "The reply solves the request itself, using only the facts below.",
+    "escalated": (
+        "The reply explains that the case is handed to the responsible specialist team and when "
+        "they reply. It must NOT promise or announce any decision, refund, compensation or "
+        "unblocking, and must not claim anything was already processed."
+    ),
+}
+
+TICKET_PROMPT = """Write a realistic past customer-support exchange for PulseFit, a fitness-club chain.
+Situation: {situation}
+Outcome: {outcome}. {outcome_rule}
+
+PulseFit policy facts (the only source of truth):
+{facts}
+
+Rules:
+- The support reply must agree with every fact. Do not state any rule, price, fee, time frame,
+  waiver or action that is not supported by the facts.
+- Specialist response time frames: urgent {p1}, normal {p2}, low priority {p3}.
+- No names, e-mail addresses or phone numbers.{feedback}"""
+
+JUDGE_PROMPT = """You check a customer-support reply against company policy facts.
+Mark it inconsistent if it contradicts a fact, invents a rule/fee/waiver/time frame not in the
+facts, or (for outcome "escalated") promises or announces a decision, refund or compensation.
+Outcome: {outcome}
+Facts:
+{facts}
+Allowed response time frames: {sla}
+Reply to check:
+{reply}"""
+
+
+def scenario_facts(slugs: list[str]) -> list[str]:
+    by_slug = {s.slug: s for s in OUTLINE}
+    return [f for slug in slugs for f in by_slug[slug].facts]
 
 
 async def build_tickets(
@@ -570,15 +662,19 @@ async def build_tickets(
     from support_agent.llm import chat_model, resilient
 
     existing = {t["id"]: t for t in read_jsonl("tickets")}
-    model = resilient(chat_model(Tier.SMALL).with_structured_output(TicketText))
+    writer = resilient(chat_model(Tier.LARGE, temperature=None).with_structured_output(TicketText))
+    judge = resilient(chat_model(Tier.SMALL).with_structured_output(PolicyCheck))
     sem = asyncio.Semaphore(8)
     eligible = [c for c in customers if c["status"] != "cancelled"]
+    sla = pf.ESCALATION_SLA
 
+    # All random draws happen here, in order, so the plan is deterministic for the seed.
     plan: list[dict[str, Any]] = []
     for i in range(40):
-        category, situation, outcome = TICKET_SCENARIOS[i % len(TICKET_SCENARIOS)]
+        category, situation, outcome, slugs = TICKET_SCENARIOS[i % len(TICKET_SCENARIOS)]
         cust = rng.choice(eligible)
-        days_ago = rng.randint(3, 180)
+        created = ANCHOR - timedelta(days=rng.randint(3, 180), hours=rng.randint(0, 12))
+        urgent = "angry" in situation or "injured" in situation
         plan.append(
             {
                 "id": f"tkt_h{i + 1:03d}",
@@ -588,45 +684,74 @@ async def build_tickets(
                 "category": category,
                 "situation": situation,
                 "status": outcome,
-                "platform_urgency": "high"
-                if "angry" in situation or "injured" in situation
-                else "normal",
+                "kb_sources": slugs,
+                "platform_urgency": "high" if urgent else "normal",
                 "language": "en",
-                "created_at": iso(ANCHOR - timedelta(days=days_ago, hours=rng.randint(0, 12))),
+                "created_at": iso(created),
+                "closed_at": iso(created + timedelta(hours=rng.randint(1, 30))),
             }
         )
 
     async def fill(t: dict[str, Any]) -> dict[str, Any]:
+        facts = scenario_facts(t["kb_sources"])
         key = hashlib.sha256(
-            json.dumps([t["situation"], t["status"], t["customer_id"]]).encode()
+            json.dumps(
+                [t["situation"], t["status"], t["customer_id"], facts, TICKET_PROMPT, JUDGE_PROMPT]
+            ).encode()
         ).hexdigest()[:16]
         old = existing.get(t["id"])
         if old and old.get("spec_hash") == key and not force:
             return old
+        fact_text = "\n".join(f"- {f}" for f in facts)
+        feedback = ""
+        consistent, issues = False, []
         async with sem:
-            text = await model.ainvoke(
-                "Write a realistic, past customer-support exchange for PulseFit (a fitness-club "
-                f"chain). Situation: {t['situation']}. Outcome: {t['status']} "
-                "(escalated = handed to a specialist team, resolved = solved in the reply). "
-                "Do not include names, e-mail addresses, phone numbers or invented prices."
-            )
-        assert isinstance(text, TicketText)
+            for attempt in range(3):
+                text = await writer.ainvoke(
+                    TICKET_PROMPT.format(
+                        situation=t["situation"],
+                        outcome=t["status"],
+                        outcome_rule=OUTCOME_RULES[t["status"]],
+                        facts=fact_text,
+                        p1=sla["P1"],
+                        p2=sla["P2"],
+                        p3=sla["P3"],
+                        feedback=feedback,
+                    )
+                )
+                assert isinstance(text, TicketText)
+                check = await judge.ainvoke(
+                    JUDGE_PROMPT.format(
+                        outcome=t["status"],
+                        facts=fact_text,
+                        sla=sla,
+                        reply=text.agent_reply,
+                    )
+                )
+                assert isinstance(check, PolicyCheck)
+                consistent, issues = check.consistent, check.issues
+                if consistent:
+                    break
+                print(f"    retry {attempt + 1} {t['id']}: {issues}")
+                feedback = "\n\nA previous draft was rejected for: " + "; ".join(issues)
+            else:
+                print(f"    WARNING {t['id']}: still inconsistent, flagged for review")
         created = datetime.fromisoformat(t["created_at"])
         return {
             **t,
             "spec_hash": key,
             "subject": text.subject,
             "summary": text.summary,
-            "closed_at": iso(created + timedelta(hours=rng.randint(1, 30))),
+            "policy_check": {"consistent": consistent, "issues": [] if consistent else issues},
             "messages": [
                 {
                     "role": "customer",
                     "content": text.customer_message,
                     "channel_message_id": "m1",
-                    "created_at": iso(created),
+                    "created_at": t["created_at"],
                 },
                 {
-                    "role": "agent" if t["status"] == "resolved" else "human",
+                    "role": "agent",
                     "content": text.agent_reply,
                     "channel_message_id": "m2",
                     "created_at": iso(created + timedelta(minutes=5)),
