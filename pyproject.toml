@@ -25,7 +25,7 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "pyjwt>=2.15.1",
     "sentence-transformers>=6.3.0",
-    "sqlalchemy>=2.1.9",
+    "sqlalchemy[asyncio]>=2.1.9",
     "sse-starlette>=3.7.1",
     "tiktoken>=0.14.0",
     "uvicorn[standard]>=0.54.0",
@@ -46,6 +46,10 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["N802", "B011"]
+"migrations/versions/**" = ["E501"]
+"scripts/domain/**" = ["E501"]
+"scripts/generate_data.py" = ["E501"]
+"src/support_agent/db/models.py" = ["RUF012"]
 
 [tool.mypy]
 python_version = "3.14"
