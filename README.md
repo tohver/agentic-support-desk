@@ -35,6 +35,8 @@ cp .env.example .env                     # fill in one profile
 docker compose up -d db                  # PostgreSQL 18 + pgvector
 uv sync --all-groups
 uv run python scripts/check_models.py    # verifies profile, models, embeddings, reranker
+uv run alembic upgrade head              # schemas app + kb
+uv run python scripts/seed_db.py         # load committed synthetic data (idempotent)
 uv run pytest                            # deterministic tests, no API key needed
 ```
 
