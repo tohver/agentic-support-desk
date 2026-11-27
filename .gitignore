@@ -1,0 +1,24 @@
+# secrets and local env
+.env
+.env.*
+!.env.example
+# specification pack and v1 reference: kept locally, not published
+/docs/
+/solution/
+/KICKOFF_PROMPT.md
+# python / tooling
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+.tmp/
+# data dumps and local artefacts
+*.db
+*.dump
+reports/**/*.raw.json
+reports/bench_raw/
+.cache/
