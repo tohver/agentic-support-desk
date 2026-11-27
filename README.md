@@ -28,6 +28,20 @@ One variable selects how models are reached; all clients are built in `src/suppo
 Any tier can point at another provider: `MODEL_LARGE=anthropic:claude-sonnet-5-5`.
 Defaults: small `gpt-5.4-mini`, large `gpt-5.5`, embeddings `text-embedding-3-small` @ 512 dims.
 
+## Account tools and MCP
+
+Account operations live in one service layer (`src/support_agent/tools/services.py`) that enforces
+the tenant's policy in code and returns a structured result instead of raising. The same services
+are exposed two ways:
+
+* **LangGraph tools**, built per request with the authenticated customer bound in. The model never
+  supplies a customer id. Destructive tools are flagged for human-in-the-loop confirmation.
+* **MCP server** (FastMCP, Streamable HTTP) for external clients. The identity comes only from the
+  verified JWT: `uv run python -m support_agent.tools.mcp_server`.
+
+Every write is idempotent (idempotency key) and audited in `app.action_log` with before/after values
+in the same transaction.
+
 ## Quick start
 
 ```bash
