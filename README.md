@@ -42,6 +42,13 @@ are exposed two ways:
 Every write is idempotent (idempotency key) and audited in `app.action_log` with before/after values
 in the same transaction.
 
+## Retrieval
+
+Hybrid search in PostgreSQL (HNSW over 512-d halfvec + full-text), Reciprocal Rank Fusion, a CPU
+cross-encoder re-ranker and contextual chunk headers. On 224 labelled queries: **Recall@5 0.996,
+MRR 0.962**, ~0.4 s search latency (re-ranking dominates). Ablation, analysis and limitations:
+[design/RAG.md](design/RAG.md).
+
 ## Quick start
 
 ```bash
@@ -51,6 +58,8 @@ uv sync --all-groups
 uv run python scripts/check_models.py    # verifies profile, models, embeddings, reranker
 uv run alembic upgrade head              # schemas app + kb
 uv run python scripts/seed_db.py         # load committed synthetic data (idempotent)
+uv run python scripts/ingest.py          # chunk + embed + index the knowledge base (incremental)
+uv run python scripts/eval.py --suite retrieval   # ablation report in reports/
 uv run pytest                            # deterministic tests, no API key needed
 ```
 
