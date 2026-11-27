@@ -1,0 +1,67 @@
+"""Shared fixtures. Integration tests use the `support_test` database of the compose service."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncIterator
+
+import psycopg
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from support_agent.compat import use_selector_loop_policy
+from support_agent.config import PROJECT_ROOT
+from support_agent.db.seed import load_seed
+from support_agent.db.session import make_engine
+
+use_selector_loop_policy()
+
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql+psycopg://support:support@localhost:5432/support_test"
+)
+
+
+def _db_available() -> bool:
+    try:
+        dsn = TEST_DATABASE_URL.replace("postgresql+psycopg://", "postgresql://")
+        with psycopg.connect(dsn, connect_timeout=2):
+            return True
+    except psycopg.Error:
+        return False
+
+
+DB_AVAILABLE = _db_available()
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    skip = pytest.mark.skip(reason="PostgreSQL test database not reachable")
+    for item in items:
+        if "integration" in item.nodeid.replace("\\", "/").split("/"):
+            item.add_marker(pytest.mark.integration)
+            if not DB_AVAILABLE:
+                item.add_marker(skip)
+
+
+def alembic_config() -> Config:
+    cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
+    cfg.set_main_option("sqlalchemy.url", TEST_DATABASE_URL)
+    return cfg
+
+
+@pytest.fixture(scope="session")
+def migrated_db() -> str:
+    """Fresh schema for the test session: downgrade to base, upgrade to head."""
+    cfg = alembic_config()
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "head")
+    return TEST_DATABASE_URL
+
+
+@pytest.fixture(scope="session")
+async def engine(migrated_db: str) -> AsyncIterator[AsyncEngine]:
+    eng = make_engine(migrated_db)
+    await load_seed(eng, reset_first=True)
+    yield eng
+    await eng.dispose()

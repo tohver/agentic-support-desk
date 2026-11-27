@@ -1,0 +1,3 @@
+{"code": "basic", "currency": "EUR", "freeze_days_per_year": 30, "guest_passes_per_month": 0, "id": "plan_basic", "monthly_class_quota": 8, "monthly_price": "24.90", "name": "Basic", "partner_club_access": false, "tenant_id": "pulsefit", "tier": 1}
+{"code": "plus", "currency": "EUR", "freeze_days_per_year": 60, "guest_passes_per_month": 1, "id": "plan_plus", "monthly_class_quota": 16, "monthly_price": "39.90", "name": "Plus", "partner_club_access": false, "tenant_id": "pulsefit", "tier": 2}
+{"code": "premium", "currency": "EUR", "freeze_days_per_year": 90, "guest_passes_per_month": 4, "id": "plan_premium", "monthly_class_quota": null, "monthly_price": "59.90", "name": "Premium", "partner_club_access": true, "tenant_id": "pulsefit", "tier": 3}
