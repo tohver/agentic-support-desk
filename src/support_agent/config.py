@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -94,7 +94,7 @@ class Settings(BaseSettings):
 
     # --- service --------------------------------------------------------------------------
     default_tenant: str = "pulsefit"
-    jwt_secret: SecretStr = SecretStr("dev-only-change-me")
+    jwt_secret: SecretStr = SecretStr("dev-only-secret-change-me-in-production-0123456789")
     jwt_algorithm: str = "HS256"
     rate_limit_per_minute: int = 30
     log_level: str = "INFO"
@@ -105,6 +105,13 @@ class Settings(BaseSettings):
     langfuse_host: str | None = Field(default=None, alias="LANGFUSE_HOST")
 
     environment: Literal["dev", "test", "prod"] = "dev"
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _secret_long_enough(cls, v: SecretStr) -> SecretStr:
+        if len(v.get_secret_value().encode()) < 32:
+            raise ValueError("JWT_SECRET must be at least 32 bytes for HS256")
+        return v
 
     @property
     def psycopg_dsn(self) -> str:

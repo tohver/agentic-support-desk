@@ -305,8 +305,15 @@ def build_structured(rng: random.Random) -> dict[str, list[dict[str, Any]]]:
             for it in eligible
             if datetime.fromisoformat(it["starts_at"]) > ANCHOR + timedelta(hours=1)
         ]
-        past = [it for it in eligible if datetime.fromisoformat(it["starts_at"]) < ANCHOR]
-        for it in rng.sample(past, k=rng.randint(0, 4)):
+        joined = datetime.fromisoformat(cust["created_at"])
+        past = [
+            it
+            for it in eligible
+            if joined < datetime.fromisoformat(it["starts_at"]) < ANCHOR  # only after joining
+        ]
+        if cust["full_name"] == "Greta Gruber":  # cooling-off scenario: no visits yet
+            past = []
+        for it in rng.sample(past, k=min(len(past), rng.randint(0, 4))):
             add_booking(
                 cust["id"], it, rng.choices(["attended", "no_show", "late_cancelled"], [8, 1, 1])[0]
             )
