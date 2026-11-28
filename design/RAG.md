@@ -1,7 +1,7 @@
 # Retrieval design and results
 
 How the knowledge base is indexed and searched, what each stage contributed on the evaluation set,
-and what the numbers do *not* show. Full report: [`reports/eval_2026-11-27.md`](../reports/eval_2026-11-27.md).
+and what the numbers do *not* show. Full report: [`reports/eval_2026-11-28.md`](../reports/eval_2026-11-28.md).
 
 ## Pipeline
 
@@ -24,7 +24,8 @@ different model.
 
 ## Evaluation set
 
-`data/eval/retrieval.jsonl`: 231 queries, 224 answerable.
+`data/eval/retrieval.jsonl`: 231 queries, 224 answerable, **all reviewed by a person** (one query
+rewritten).
 
 * Two queries per article, of four styles: paraphrase, colloquial, keyword, typo (typos injected
   programmatically with a fixed seed, because the LLM ignored the instruction).
@@ -41,29 +42,31 @@ different model.
 | dense, chunk text only (1536-d float, exact) | 0.862 | 0.982 | 0.909 | – |
 | + contextual headers (1536-d float, exact) | 0.897 | 0.991 | 0.935 | – |
 | + 512-d halfvec in HNSW | 0.906 | 0.982 | 0.939 | 12 ms |
-| hybrid (dense + full-text, RRF) | 0.826 | 0.969 | 0.888 | 12 ms |
-| dense + re-rank | 0.929 | 0.991 | 0.955 | 384 ms |
-| hybrid + re-rank (MiniLM-L6) | 0.929 | 0.996 | 0.956 | 397 ms |
-| hybrid + re-rank (bge-reranker-base) | 0.906 | 1.000 | 0.945 | 2484 ms |
-| **hybrid + re-rank + query rewrite (production)** | **0.938** | **0.996** | **0.962** | 403 ms |
+| hybrid (dense + full-text, RRF) | 0.826 | 0.969 | 0.889 | 12 ms |
+| dense + re-rank | 0.933 | 0.996 | 0.959 | 402 ms |
+| hybrid + re-rank (MiniLM-L6) | 0.929 | 0.996 | 0.956 | 417 ms |
+| hybrid + re-rank (bge-reranker-base) | 0.906 | 1.000 | 0.945 | 2485 ms |
+| **hybrid + re-rank + query rewrite (production)** | **0.933** | **0.996** | **0.960** | 421 ms |
 
-Targets: Recall@5 ≥ 0.90 and MRR ≥ 0.75. Both are met.
+Targets: Recall@5 ≥ 0.90 and MRR ≥ 0.75. Both are met. The production row varies slightly between
+runs (Recall@5 0.996–1.000, MRR 0.960–0.961) because the follow-up rewrite is an LLM call.
 
 ## What each stage contributed
 
 * **Contextual headers** gave the clearest gain: Recall@1 +3.5 pp and MRR +0.026 over raw chunk text.
 * **512-d halfvec** instead of 1536-d float32 costs nothing measurable (MRR 0.939 vs 0.935) at 1/6
   of the storage per vector.
-* **Full-text search fused with RRF hurts on its own** (MRR 0.939 → 0.888): full-text ranks are much
-  weaker here (Recall@1 0.643), and equal-weight RRF lets them push good dense hits down. After
-  re-ranking the effect disappears, and hybrid finds one keyword query that dense misses ("paused
-  class bookings"). It stays because it is cheap (parallel, ~11 ms) and protects exact terms (plan
-  names, codes), but **its measured gain here is one query out of 224**.
+* **Full-text search fused with RRF hurts on its own** (MRR 0.939 → 0.889): full-text ranks are much
+  weaker here (Recall@1 0.643), and equal-weight RRF lets them push good dense hits down.
+* **After re-ranking, hybrid and dense-only are equal on this set** (Recall@5 0.996 both; MRR 0.956 vs
+  0.959). Full-text search is kept because it costs ~1 ms extra in parallel and protects exact terms
+  (plan names, codes, error messages) that the synthetic queries rarely contain, but **this set gives
+  no evidence that it helps**. Revisit with real customer queries.
 * **Re-ranking** fixes the order: Recall@1 0.826 → 0.929. It is also the most expensive stage
   (~400 ms on CPU).
 * **bge-reranker-base** is not better than MiniLM-L6 on this set (MRR 0.945 vs 0.956) and is 6×
   slower on CPU, so MiniLM-L6 is the default (decision D4).
-* **Query rewrite** adds +0.006 MRR overall.
+* **Query rewrite** adds +0.004 MRR, within run-to-run noise.
 
 ## Limitations (read before trusting the numbers)
 
@@ -81,7 +84,6 @@ Targets: Recall@5 ≥ 0.90 and MRR ≥ 0.75. Both are met.
 4. **Latency is dominated by remote calls, not search.** The query embedding through the proxy takes
    0.6–1.2 s, re-ranking ~0.4 s, the SQL searches ~12 ms. Caching and parallel steps are addressed in
    M9.
-5. **Labels are LLM-made and not yet reviewed by a person** (`reviewed = 0` in the report).
 
 ## Engineering notes
 
@@ -89,4 +91,6 @@ Targets: Recall@5 ≥ 0.90 and MRR ≥ 0.75. Both are met.
   dense query went from 52 ms to 11 ms on Docker/Windows with an identical top-30.
 * Full-text search uses OR semantics over stemmed lexemes; `websearch_to_tsquery` (AND) matched almost
   nothing for natural-language questions.
+* Latencies were measured on an otherwise idle machine; an earlier run overlapping with another job
+  was discarded.
 * HNSW vs exact search at scale (10k–1M vectors) is measured separately in the ANN benchmark (M4).
