@@ -3,6 +3,9 @@ name: support-agent
 services:
   db:
     image: pgvector/pgvector:0.8.7-pg18
+    # Parallel HNSW builds allocate shared memory up to maintenance_work_mem; Docker's default
+    # /dev/shm is only 64 MB ("could not resize shared memory segment ... No space left").
+    shm_size: 4gb
     environment:
       POSTGRES_USER: support
       POSTGRES_PASSWORD: support
