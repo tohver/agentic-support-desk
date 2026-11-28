@@ -49,6 +49,13 @@ cross-encoder re-ranker and contextual chunk headers. On 224 labelled, human-rev
 MRR 0.960**, ~0.4 s search latency (re-ranking dominates). Ablation, analysis and limitations:
 [design/RAG.md](design/RAG.md).
 
+Scale: an [ANN benchmark](reports/ann_benchmark_2026-11-28.md) (10k–1M vectors) shows HNSW at
+recall 0.99 in 1.4 ms at 100k vectors (12× faster than exact search) and the settings needed at 1M
+([ADR-003](design/adr/ADR-003-hybrid-retrieval-and-ann-index.md)). It also found that the full-text
+query does not yet scale to 100k chunks (tracked, with a measured fix).
+
+![recall vs latency](reports/ann/recall_latency_2026-11-28.png)
+
 ## Quick start
 
 ```bash

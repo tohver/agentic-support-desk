@@ -1,0 +1,309 @@
+# Build journal: what was done, in order, and why
+
+This document explains, step by step, how this project was built so far and why each important
+decision was made. It is written for someone who is new to AI agents and does not know the
+technical terms yet. Each term is explained the first time it appears, and there is a short
+glossary at the end.
+
+Status: milestones M0–M4 are finished; M5 (the agent flow) is next.
+
+---
+
+## 1. What we are building
+
+Imagine a fitness-club chain that receives hundreds of customer messages a day: "How do I cancel my
+yoga class?", "I was charged twice!", "Can I freeze my membership while I travel?". This project is a
+program that reads each message and decides what to do with it:
+
+* **answer it** using the company's help articles,
+* **do something on the customer's account** (cancel a booking, freeze a membership, request a
+  refund), or
+* **hand it to a human** with a short, ready-to-use summary.
+
+It uses **large language models (LLMs)**, the technology behind ChatGPT and Claude, but the program
+is designed so that the LLM *understands and writes text*, while normal, tested Python code *makes
+the decisions*. That is the main idea of the whole project.
+
+The fictional company is called **PulseFit** (a gym chain with three plans: Basic, Plus, Premium).
+All customers, bookings, payments and help articles are invented ("synthetic") data.
+
+---
+
+## 2. Decisions taken before writing any code
+
+The project instructions listed eight open questions. They were answered first, because changing
+them later is expensive.
+
+| # | Question | Decision | Why |
+|---|---|---|---|
+| D1 | Which fictional business? | A gym chain ("PulseFit") | It naturally has everything the system must handle: plans with limits, class bookings with "cancel at least 12 hours before" rules, payments, refunds, frozen and blocked accounts. The old course data was not reused, so all content is original. |
+| D2 | How do we reach the AI models? | Through a proxy service (Vocareum) by default; the direct OpenAI API and Anthropic's Claude also work; one setting switches between them | You (the owner) already had a proxy key. Supporting several providers shows good design and avoids being locked to one company. You asked for the newest models first: version 6 was not available on the proxy, so **gpt-5.5** (strong, for answers) and **gpt-5.4-mini** (small and cheap, for simple tasks) were chosen after testing each one. |
+| D3 | How do we turn text into numbers for search? | OpenAI's `text-embedding-3-small`, shortened to 512 numbers per text | An *embedding* is a list of numbers that represents the meaning of a text; texts with similar meaning get similar numbers. 512 numbers instead of 1536 saves space and time. The evaluation later showed no loss of quality. |
+| D4 | How do we re-check search results? | A small "re-ranker" model running on our own computer | A *re-ranker* reads the question and each found text together and scores how well they match; it is more precise than the first search. It runs locally, so it costs nothing per question. |
+| D5 | How do we watch what the system does? | Langfuse (free, runs on our machine) | *Tracing* records every model call: time, cost, input and output, which is essential for finding problems. |
+| D6 | Demo screen? | A small web chat (Streamlit) with a side panel | The side panel shows *why* the system did something (route, sources, confidence), which is what a reviewer wants to see. |
+| D7 | Where does it run? | On your computer with Docker | Docker starts the database and services with one command, the same way on every machine. A public online demo would cost money and risk leaking the API budget. |
+| D8 | Public repository and licence? | Public on GitHub, MIT licence; the specification folders `docs/` and `solution/` are **not** published | MIT is the standard open licence for portfolios. The specification and the old course code are not portfolio content. |
+
+---
+
+## 3. Milestone M0: the skeleton
+
+**Goal:** an empty but well-organised project that installs, tests and connects to the AI models.
+
+What was done:
+
+1. **Chose current library versions.** The instructions said not to copy old versions, so the
+   newest releases were looked up (LangGraph 1.2, LangChain 1.5, FastAPI, PostgreSQL 18, ...) and
+   Python 3.14 was chosen, the newest version that all of them support.
+2. **One place builds all AI connections** (`src/support_agent/llm.py`). No other file knows the
+   keys or the provider. Changing provider means changing one setting, not hunting through the code.
+3. **A start-up check** (`scripts/check_models.py`) calls every model once and prints what is active,
+   without ever printing the secret key. It also checks which features the proxy supports.
+4. **Docker Compose** starts the database (PostgreSQL with the *pgvector* extension for vectors).
+5. **Quality tools:** `pytest` (automatic tests), `ruff` (code style), `mypy` (checks that the code's
+   types are consistent; used in its strictest mode).
+
+Decisions and why:
+
+* **Not using the `langchain-mcp-adapters` package.** It only works with an old version of the MCP
+  library. Instead of downgrading two libraries, the agents call our code directly, and MCP (a
+  standard way for other AI apps to use our tools) is offered as a separate door to the same code.
+  You asked about this, and this was the cleanest option.
+* **One database driver (psycopg 3)** for everything, instead of two.
+* **A smaller, faster re-ranker than suggested.** The suggested model (bge-reranker-base) needed
+  **4.2 seconds** for 20 texts on this computer's processor; the chosen one (MiniLM) needed
+  **0.37 seconds**. 4 seconds would break the speed goal (an answer within ~3 seconds).
+
+Problems met: the package installer sometimes failed on this Windows machine (an antivirus effect),
+so it was simply retried; an expired Hugging Face login token blocked a model download, so the code
+now retries without the token.
+
+---
+
+## 4. Milestone M1: business data and database
+
+**Goal:** a realistic company to work with: customers, plans, bookings, payments and help articles.
+
+What was done:
+
+1. **Business rules written once, as data.** For example: "free cancellation until 12 hours before
+   a class", "late cancellation fee 5.00 EUR", "freeze costs 4.00 EUR per month". They are stored in
+   the database and used both by the help articles and by the code that performs actions, so the
+   two can never disagree.
+2. **Database design** with two areas: `app` (customers, bookings, payments, tickets, audit log) and
+   `kb` (knowledge base: articles split into searchable pieces). Changes to the database structure
+   are done with *migrations* (versioned scripts that can be applied and undone).
+3. **Data generator.** Customers, bookings and payments are created by code from a fixed random
+   *seed*, so every run produces exactly the same data. 10 of the 50 customers are hand-made test
+   cases (blocked for unpaid fees, charged twice, new member in the 14-day cooling-off period, ...).
+4. **96 help articles in 15 topics**, written by gpt-5.5 from the fixed facts. A check makes sure
+   every number from the facts appears in the article and no new numbers were invented.
+5. **40 historical support conversations**, for the "customer history" feature.
+6. **A loader** that can be run many times without creating duplicates, and that shifts all dates so
+   that the demo always has upcoming bookings.
+
+Decisions and why:
+
+* **The LLM writes text, but facts come from code.** This prevents the AI from inventing rules.
+* **You reviewed the data.** That review found a real problem: some historical support replies
+  contradicted the rules (for example "you won't be billed during the freeze", although the freeze
+  costs 4 EUR/month). The fix: every reply is now written from the matching article's facts and then
+  checked by a second AI call that rejects contradictions. All 40 now pass.
+
+---
+
+## 5. Milestone M2: account actions ("tools")
+
+**Goal:** safe code for everything the system may do on an account.
+
+What was done:
+
+1. **Ten tools:** five that only read (profile, bookings, class search, payments, refund requests)
+   and five that change something (book a class, cancel a booking, freeze, cancel the membership,
+   request a refund). Every business rule is checked in code.
+2. **Tools never crash.** They always return a structured result: `ok`, a message the customer can
+   read, an error code, and whether a human must take over.
+3. **Every change is recorded** in an audit log with the values before and after, in the same
+   database transaction as the change itself (either both are saved or neither).
+4. **Idempotency.** Each change has a key; if the same request arrives twice (a network retry, an
+   impatient double click), the second one does nothing and returns the first result. A test proves
+   that two identical cancellations create only one fee.
+5. **Customers are isolated.** Each tool is created for one logged-in customer; the AI cannot even
+   type another customer's id. Tests prove that customer A cannot see or change customer B's data.
+6. **MCP server**: the same tools for other AI applications, accessible only with a signed login
+   token (JWT). A missing or forged token is rejected.
+
+Decisions and why:
+
+* **Booking a class asks the customer to confirm first** (you decided this). Booking uses the monthly
+  quota and can cost money (personal training is 49 EUR), and the old version once booked the wrong
+  class. Cancelling, freezing and cancelling the membership also ask first. Refund requests do not,
+  because the policy decides and money only flows to the customer.
+* **The tests were themselves tested.** Two rules were broken on purpose; the tests caught both.
+  This shows the tests really check something.
+
+---
+
+## 6. Milestone M3: finding the right help article
+
+**Goal:** for any customer question, find the help articles that answer it, quickly and reliably.
+This is called **RAG** (retrieval-augmented generation): first *retrieve* relevant text, then let
+the AI *generate* an answer from it.
+
+How it works, in simple steps:
+
+1. **Splitting.** Each article is cut into pieces at its headings (261 pieces in total).
+2. **Adding context.** Each piece gets a short heading line such as "Cancelling a class booking >
+   Late cancellation. Explains the fee for cancelling less than 12 hours before…", so that even a
+   short piece makes sense on its own.
+3. **Two kinds of search at the same time:**
+   * *meaning search* (vectors/embeddings) finds "pause my membership" when the article says
+     "freeze";
+   * *keyword search* finds exact words like plan names.
+4. **Combining** the two result lists (a method called Reciprocal Rank Fusion).
+5. **Re-ranking** the best 20 with the small local model, keeping the top 5.
+6. **Giving the AI the whole article** for each of them, strongest first, within a size limit.
+
+**HNSW** is the type of index that makes meaning search fast: instead of comparing the question
+with every stored piece, it walks through a graph of "neighbours", like asking for directions
+instead of visiting every house.
+
+How quality was measured:
+
+* An **evaluation set** of 231 test questions was created: normal questions, chatty ones, keyword
+  searches, questions with typos, follow-up questions ("and on Premium?") and 7 questions the
+  articles cannot answer. You reviewed it; one unclear question was rewritten.
+* Two measures:
+  * **Recall@5**: in how many cases is a correct article among the top 5? Goal ≥ 0.90.
+  * **MRR**: how high is the first correct article on average (1.0 = always first)? Goal ≥ 0.75.
+* An **ablation table** switches stages on and off one at a time to see what each one contributes.
+
+Results (final setup): **Recall@5 = 0.996, MRR = 0.960** (small run-to-run differences, because the
+follow-up rewriting is done by an AI model). Both goals are met.
+
+What the comparison taught us (the honest part):
+
+* The added context lines helped most.
+* Storing 512 half-precision numbers instead of 1536 full ones lost nothing.
+* Keyword search *alone* made the order worse, and with the re-ranker it made no difference on these
+  test questions. It was kept because it costs almost nothing and protects exact terms (plan names,
+  codes) that the test questions rarely contain, but the report says openly that this set gives no
+  evidence that it helps.
+* The bigger re-ranker was not better and was 6 times slower, so the small one stays.
+* **The test questions are probably too easy**, because they were written from the same facts as the
+  articles. Real customers would be harder, so the results look better than reality would be.
+* **One danger found:** "How do I become a franchise owner?" (not answerable) got a high score
+  against an unrelated article. So a single score cannot decide "we can answer this"; milestone M6
+  adds an extra check that the answer is really supported by the article.
+
+Engineering discoveries:
+
+* Sending the question's 512 numbers to the database with full precision took **52 ms**; rounding them
+  to the precision the database stores anyway took **11 ms**, with identical results.
+* Saving the 261 pieces one by one took 13 seconds; saving them in batches took 0.4 seconds.
+
+---
+
+## 6b. Milestone M4: how fast is search when the data grows?
+
+**Goal:** our knowledge base has only 261 pieces, so search is fast no matter what. A real company
+could have 100 thousand or a million. This milestone measures what happens then, so the settings are
+chosen from evidence instead of guesses.
+
+What was done:
+
+1. **Fake data at three sizes**: 10 thousand, 100 thousand and 1 million vectors, grouped into 2000
+   "topics" so that they resemble real texts a little.
+2. **The correct answer for every test question** was computed by brute force (comparing with every
+   vector). This is slow but exact, and it is the yardstick.
+3. **The fast index (HNSW) was built with different settings** and each one was measured: how often it
+   finds the true nearest neighbours (*recall*), how long a search takes, how long building takes
+   and how much disk space it uses.
+
+What we learned:
+
+* **At 100 thousand vectors** the index is 12 times faster than brute force (1.4 ms instead of 16.5 ms)
+  and finds 99 % of the true neighbours with the standard settings.
+* **At 1 million** the standard settings are not good enough (they stop at 93 %); a "denser" index
+  (`m=32`) reaches 99 % in about 5 ms instead of 139 ms, but takes 5.5 minutes to build.
+* **At 10 thousand or fewer** (and certainly at our 261) brute force is just as fast, and PostgreSQL
+  already chooses it automatically.
+* **The older index type (IVFFlat)** was clearly worse, so it was not chosen.
+* **Filtering by company (tenant)** can make the index return too few results; a pgvector setting
+  ("iterative scan") fixes the count, but very selective filters need extra care.
+* **A real problem was found in keyword search**: with 100 thousand pieces it takes up to 1.7 seconds,
+  because common words such as "member" or "class" match almost everything. Searching only with the
+  rare words of the question brings it down to under 50 ms. Because this could change which articles
+  are found, it will be adopted only after checking quality on the test questions (planned for M9).
+
+Mistakes in this step (and fixes):
+
+* The first run crashed because Docker gives the database only 64 MB of shared memory; the setting was
+  raised to 4 GB.
+* The first version of the fake data had too few topics, which made the older index type look
+  perfect. It was an artefact of the fake data, so the data was made more varied.
+* A log message claimed a quality target was reached when it was not; it now says so clearly.
+
+The decisions are written down in ADR-003 (`design/adr/`), and the full numbers and chart are in
+`reports/ann_benchmark_2026-11-28.md`.
+
+---
+
+## 7. Mistakes made along the way (and what was learned)
+
+Being honest about mistakes is part of good engineering:
+
+1. **An edit script emptied a local progress file** because Windows used the wrong text encoding. The
+   file was rebuilt; edits are now done with safer tools.
+2. **A shell command tried to run data files as programs** because of backticks in the text. Nothing
+   was changed (checked), and the lesson was saved.
+3. **A data bug:** the "new member who never visited" test customer had visits. The tests found it
+   and the generator was fixed.
+4. **Speed was measured while another job was running**, which made some timings too high. That
+   measurement was repeated on a quiet machine.
+
+---
+
+## 8. How the work is organised
+
+* Each milestone ends with: tests passing, style and type checks clean, documentation updated, and a
+  *commit* (a saved, described version of the code).
+* The code is on GitHub (`tohver/agentic-support-desk`). New work goes to separate *branches*
+  (parallel versions) so it can be reviewed before it joins the main version.
+
+---
+
+## 9. What comes next
+
+| Milestone | What it adds |
+|---|---|
+| M4 | Speed benchmark of the vector index with 10 thousand to 1 million vectors |
+| M5 | The "brain": a LangGraph flow that classifies, routes, answers, acts and escalates, tested without real AI calls |
+| M6 | Real models, confidence calibration, escalation rules, and quality measurement |
+| M7 | Long-term memory of each customer |
+| M8 | Web API, security, demo chat screen |
+| M9 | Tracing, speed and cost measurement |
+| M10 | Final polish of the portfolio page |
+
+---
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| LLM | Large language model: AI that reads and writes text (e.g. GPT, Claude). |
+| Agent | A program where an LLM can decide to use tools (search, actions) to complete a task. |
+| LangGraph | A library for building agents as a flow chart of steps. |
+| Embedding / vector | A list of numbers that represents a text's meaning. |
+| RAG | Find relevant documents first, then let the AI answer from them. |
+| HNSW | A fast index for finding similar vectors without comparing all of them. |
+| Re-ranker | A model that scores (question, text) pairs to reorder search results. |
+| Evaluation set | Test questions with known correct answers, used to measure quality. |
+| Recall@5 / MRR | Measures of how often and how high the correct article appears in results. |
+| Idempotency | Doing the same request twice has the same effect as doing it once. |
+| Migration | A versioned script that changes the database structure. |
+| MCP | Model Context Protocol: a standard way for AI apps to use external tools. |
+| JWT | A signed token proving who the user is. |
+| Docker | Runs services in containers, the same way on every computer. |
+| Commit / branch | A saved version of the code / a parallel line of work in git. |
