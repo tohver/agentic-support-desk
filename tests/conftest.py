@@ -9,7 +9,7 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from support_agent.compat import use_selector_loop_policy
 from support_agent.config import PROJECT_ROOT
@@ -38,7 +38,8 @@ DB_AVAILABLE = _db_available()
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     skip = pytest.mark.skip(reason="PostgreSQL test database not reachable")
     for item in items:
-        if "integration" in item.nodeid.replace("\\", "/").split("/"):
+        # integration tests and graph tests (real tool services, rolled-back transactions)
+        if {"integration", "graph"} & set(item.nodeid.replace("\\", "/").split("/")):
             item.add_marker(pytest.mark.integration)
             if not DB_AVAILABLE:
                 item.add_marker(skip)
@@ -65,3 +66,21 @@ async def engine(migrated_db: str) -> AsyncIterator[AsyncEngine]:
     await load_seed(eng, reset_first=True)
     yield eng
     await eng.dispose()
+
+
+@pytest.fixture
+async def sf(engine: AsyncEngine) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Every test runs inside a transaction that is rolled back.
+
+    Services open their own sessions and call `session.begin()`; with `join_transaction_mode=
+    "create_savepoint"` those become savepoints inside the outer test transaction.
+    """
+    async with engine.connect() as conn:
+        outer = await conn.begin()
+        factory = async_sessionmaker(
+            bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint"
+        )
+        try:
+            yield factory
+        finally:
+            await outer.rollback()
