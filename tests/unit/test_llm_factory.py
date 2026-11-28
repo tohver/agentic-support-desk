@@ -80,6 +80,18 @@ def test_reasoning_model_gets_temperature_only_without_reasoning() -> None:
     assert large.reasoning_effort == "low"
 
 
+def test_responses_api_is_switchable() -> None:
+    # tool calling + reasoning on gpt-5.x needs the Responses API (rejected on chat completions)
+    on = chat_model(Tier.LARGE, settings=make(gateway_api_key="k"))
+    off = chat_model(
+        Tier.LARGE, settings=make(gateway_api_key="k", openai_use_responses_api=False)
+    )
+    assert isinstance(on, ChatOpenAI)
+    assert isinstance(off, ChatOpenAI)
+    assert on.use_responses_api is True
+    assert not off.use_responses_api
+
+
 def test_tracing_metadata_records_profile_and_model() -> None:
     s = make(gateway_api_key="k")
     model = chat_model(Tier.SMALL, settings=s)
