@@ -5,7 +5,7 @@ decision was made. It is written for someone who is new to AI agents and does no
 technical terms yet. Each term is explained the first time it appears, and there is a short
 glossary at the end.
 
-Status: milestones M0–M3 are finished; M4 (a speed benchmark) is in progress.
+Status: milestones M0–M4 are finished; M5 (the agent flow) is next.
 
 ---
 
@@ -202,6 +202,51 @@ Engineering discoveries:
 * Sending the question's 512 numbers to the database with full precision took **52 ms**; rounding them
   to the precision the database stores anyway took **11 ms**, with identical results.
 * Saving the 261 pieces one by one took 13 seconds; saving them in batches took 0.4 seconds.
+
+---
+
+## 6b. Milestone M4: how fast is search when the data grows?
+
+**Goal:** our knowledge base has only 261 pieces, so search is fast no matter what. A real company
+could have 100 thousand or a million. This milestone measures what happens then, so the settings are
+chosen from evidence instead of guesses.
+
+What was done:
+
+1. **Fake data at three sizes**: 10 thousand, 100 thousand and 1 million vectors, grouped into 2000
+   "topics" so that they resemble real texts a little.
+2. **The correct answer for every test question** was computed by brute force (comparing with every
+   vector). This is slow but exact, and it is the yardstick.
+3. **The fast index (HNSW) was built with different settings** and each one was measured: how often it
+   finds the true nearest neighbours (*recall*), how long a search takes, how long building takes
+   and how much disk space it uses.
+
+What we learned:
+
+* **At 100 thousand vectors** the index is 12 times faster than brute force (1.4 ms instead of 16.5 ms)
+  and finds 99 % of the true neighbours with the standard settings.
+* **At 1 million** the standard settings are not good enough (they stop at 93 %); a "denser" index
+  (`m=32`) reaches 99 % in about 5 ms instead of 139 ms, but takes 5.5 minutes to build.
+* **At 10 thousand or fewer** (and certainly at our 261) brute force is just as fast, and PostgreSQL
+  already chooses it automatically.
+* **The older index type (IVFFlat)** was clearly worse, so it was not chosen.
+* **Filtering by company (tenant)** can make the index return too few results; a pgvector setting
+  ("iterative scan") fixes the count, but very selective filters need extra care.
+* **A real problem was found in keyword search**: with 100 thousand pieces it takes up to 1.7 seconds,
+  because common words such as "member" or "class" match almost everything. Searching only with the
+  rare words of the question brings it down to under 50 ms. Because this could change which articles
+  are found, it will be adopted only after checking quality on the test questions (planned for M9).
+
+Mistakes in this step (and fixes):
+
+* The first run crashed because Docker gives the database only 64 MB of shared memory; the setting was
+  raised to 4 GB.
+* The first version of the fake data had too few topics, which made the older index type look
+  perfect. It was an artefact of the fake data, so the data was made more varied.
+* A log message claimed a quality target was reached when it was not; it now says so clearly.
+
+The decisions are written down in ADR-003 (`design/adr/`), and the full numbers and chart are in
+`reports/ann_benchmark_2026-11-28.md`.
 
 ---
 
