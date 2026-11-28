@@ -130,6 +130,8 @@ def chat_model(
         params: dict[str, Any] = {"model": spec.model, "api_key": api_key, **common}
         if base_url:
             params["base_url"] = base_url
+        if settings.openai_use_responses_api:
+            params["use_responses_api"] = True
         effort = settings.reasoning_effort_small
         if tier is Tier.LARGE:
             effort = settings.reasoning_effort_large

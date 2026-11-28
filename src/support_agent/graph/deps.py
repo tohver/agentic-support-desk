@@ -1,0 +1,86 @@
+"""Process-level dependencies of the graph (models, retriever, database, clock).
+
+Nodes get them through a closure in `build_graph`, so tests swap in fake models and a stub
+knowledge search without patching. Per-request identity is *not* here: it lives in the state
+(`ticket.customer_id`, set by the API from the verified token).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any, Protocol
+
+from langchain_core.language_models import BaseChatModel
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from support_agent.config import Settings, Tier
+from support_agent.rag.retrieval import RetrievalResult
+
+if TYPE_CHECKING:
+    from support_agent.graph.state import GraphState
+
+
+class NodeFn(Protocol):
+    """An async graph node (named `state` parameter, as LangGraph's node protocol expects)."""
+
+    def __call__(self, state: GraphState) -> Awaitable[dict[str, Any]]: ...
+
+
+class KnowledgeSearch(Protocol):
+    async def embed_query(self, query: str) -> list[float]: ...
+
+    async def retrieve(
+        self, query: str, *, query_embedding: list[float] | None = None
+    ) -> RetrievalResult: ...
+
+
+class MemoryReader(Protocol):
+    async def recall(self, tenant_id: str, customer_id: str, query: str) -> list[str]: ...
+
+
+class NoMemory:
+    """Placeholder until long-term memory (M7)."""
+
+    async def recall(self, tenant_id: str, customer_id: str, query: str) -> list[str]:
+        return []
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass(frozen=True)
+class GraphDeps:
+    settings: Settings
+    small: BaseChatModel
+    large: BaseChatModel
+    knowledge: KnowledgeSearch
+    session_factory: async_sessionmaker[AsyncSession]
+    now: Callable[[], datetime] = utcnow
+    memory: MemoryReader = field(default_factory=NoMemory)
+
+    @classmethod
+    def from_settings(
+        cls, settings: Settings, session_factory: async_sessionmaker[AsyncSession]
+    ) -> GraphDeps:
+        """Real models and retriever, all built through the model factory (`llm.py`)."""
+        from support_agent import llm
+        from support_agent.rag.rerank import build_reranker_with_fallback
+        from support_agent.rag.retrieval import Retriever
+
+        retriever = Retriever(
+            session_factory,
+            llm.embeddings(settings),
+            build_reranker_with_fallback(settings),
+            settings.default_tenant,
+            llm.embedding_identity(settings),
+        )
+        return cls(
+            settings=settings,
+            small=llm.chat_model(Tier.SMALL, settings=settings),
+            large=llm.chat_model(Tier.LARGE, temperature=0.2, settings=settings),
+            knowledge=retriever,
+            session_factory=session_factory,
+        )

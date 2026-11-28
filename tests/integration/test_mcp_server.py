@@ -66,9 +66,9 @@ async def test_lists_tools_without_customer_arguments(sf: async_sessionmaker[Asy
     names = {t.name for t in tools}
     assert {"get_profile", "book_class", "cancel_booking", "request_refund"} <= names
     for tool in tools:
-        props = set(tool.inputSchema.get("properties", {}))
+        props = set(tool.input_schema.get("properties", {}))
         assert not any("customer" in p for p in props), tool.name
-    destructive = {t.name for t in tools if t.annotations and t.annotations.destructiveHint}
+    destructive = {t.name for t in tools if t.annotations and t.annotations.destructive_hint}
     assert {"cancel_booking", "cancel_membership", "freeze_membership"} <= destructive
 
 
