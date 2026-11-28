@@ -45,8 +45,8 @@ in the same transaction.
 ## Retrieval
 
 Hybrid search in PostgreSQL (HNSW over 512-d halfvec + full-text), Reciprocal Rank Fusion, a CPU
-cross-encoder re-ranker and contextual chunk headers. On 224 labelled queries: **Recall@5 0.996,
-MRR 0.962**, ~0.4 s search latency (re-ranking dominates). Ablation, analysis and limitations:
+cross-encoder re-ranker and contextual chunk headers. On 224 labelled, human-reviewed queries: **Recall@5 0.996,
+MRR 0.960**, ~0.4 s search latency (re-ranking dominates). Ablation, analysis and limitations:
 [design/RAG.md](design/RAG.md).
 
 ## Quick start
