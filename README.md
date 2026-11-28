@@ -28,6 +28,31 @@ One variable selects how models are reached; all clients are built in `src/suppo
 Any tier can point at another provider: `MODEL_LARGE=anthropic:claude-sonnet-5-5`.
 Defaults: small `gpt-5.4-mini`, large `gpt-5.5`, embeddings `text-embedding-3-small` @ 512 dims.
 
+## Agent graph
+
+```
+message → preprocess (PII mask, small talk) → classifier ║ context loader ║ query builder
+        → supervisor (11 routing rules in code) → knowledge agent | account agent ⇄ tools | escalation
+        → persist (ticket, messages, tags in one transaction)
+```
+
+* **The LLM describes, code decides.** The classifier returns structured fields; routing, priority,
+  escalation team and response time are Python rules with a logged reason.
+* **Human-in-the-loop.** Booking, cancelling and membership changes pause the graph with
+  `interrupt()`. The customer confirms a summary built by code from the account data (class, time,
+  fee), and the thread resumes in any process, also after a restart (PostgreSQL checkpointer).
+* **Bounded.** One hand-off between specialists, a tool-round limit, repeated-failure detection, and
+  an evidence gate that escalates without calling the answer model when nothing relevant is found.
+* **Tested without an API key.** 31 graph tests run the real graph with scripted models; 82 unit
+  tests cover the rules and helpers.
+
+Design, rules and failure handling: [design/GRAPH.md](design/GRAPH.md),
+[ADR-005](design/adr/ADR-005-human-in-the-loop.md). Try it in the terminal:
+
+```bash
+uv run python scripts/chat.py --customer cus_0002      # interactive; y/n for confirmations
+```
+
 ## Account tools and MCP
 
 Account operations live in one service layer (`src/support_agent/tools/services.py`) that enforces
@@ -45,8 +70,8 @@ in the same transaction.
 ## Retrieval
 
 Hybrid search in PostgreSQL (HNSW over 512-d halfvec + full-text), Reciprocal Rank Fusion, a CPU
-cross-encoder re-ranker and contextual chunk headers. On 224 labelled, human-reviewed queries: **Recall@5 0.996,
-MRR 0.960**, ~0.4 s search latency (re-ranking dominates). Ablation, analysis and limitations:
+cross-encoder re-ranker and contextual chunk headers. On 224 labelled, human-reviewed queries:
+**Recall@5 0.996, MRR 0.960**, ~0.4 s search latency (re-ranking dominates). Ablation, analysis and limitations:
 [design/RAG.md](design/RAG.md).
 
 Scale: an [ANN benchmark](reports/ann_benchmark_2026-11-28.md) (10k–1M vectors) shows HNSW at
@@ -68,6 +93,7 @@ uv run python scripts/seed_db.py         # load committed synthetic data (idempo
 uv run python scripts/ingest.py          # chunk + embed + index the knowledge base (incremental)
 uv run python scripts/eval.py --suite retrieval   # ablation report in reports/
 uv run pytest                            # deterministic tests, no API key needed
+uv run python scripts/chat.py            # talk to the agent graph (real models)
 ```
 
 ## License
