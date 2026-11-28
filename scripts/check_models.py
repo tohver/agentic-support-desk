@@ -34,7 +34,7 @@ async def check_chat(tier: Tier, settings: Settings) -> bool:
         t0 = time.perf_counter()
         reply = await model.ainvoke("Reply with the single word OK.")
         dt = time.perf_counter() - t0
-        print(f"  [ok]   chat {tier.value:<5} {dt:5.2f}s -> {str(reply.content)[:40]!r}")
+        print(f"  [ok]   chat {tier.value:<5} {dt:5.2f}s -> {reply.text[:40]!r}")
     except Exception as exc:
         print(f"  [FAIL] chat {tier.value:<5} {type(exc).__name__}: {str(exc)[:200]}")
         return False
@@ -47,6 +47,19 @@ async def check_chat(tier: Tier, settings: Settings) -> bool:
             break
         except Exception as exc:
             print(f"  [warn] structured output ({method}) unsupported: {str(exc)[:120]}")
+    # The account agent forces a tool call on every step (tool_choice="any").
+    try:
+        tooled = model.bind_tools([Ping], tool_choice="any")
+        msg = await tooled.ainvoke("Call Ping with ok=true and word='pong'.")
+        assert getattr(msg, "tool_calls", None), "no tool call returned"
+        print("  [ok]   tool calling (tool_choice=any)")
+    except Exception as exc:
+        print(f"  [FAIL] tool calling {type(exc).__name__}: {str(exc)[:200]}")
+        print(
+            "         hint: gpt-5.x needs OPENAI_USE_RESPONSES_API=true for tools with reasoning "
+            "(or REASONING_EFFORT_*=none)"
+        )
+        return False
     return True
 
 
