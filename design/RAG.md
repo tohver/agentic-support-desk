@@ -93,4 +93,6 @@ runs (Recall@5 0.996–1.000, MRR 0.960–0.961) because the follow-up rewrite i
   nothing for natural-language questions.
 * Latencies were measured on an otherwise idle machine; an earlier run overlapping with another job
   was discarded.
-* HNSW vs exact search at scale (10k–1M vectors) is measured separately in the ANN benchmark (M4).
+* HNSW vs exact search at scale (10k–1M vectors) is measured in the
+  [ANN benchmark](../reports/ann_benchmark_2026-11-28.md); parameters and the full-text scaling
+  problem are discussed in [ADR-003](adr/ADR-003-hybrid-retrieval-and-ann-index.md).
