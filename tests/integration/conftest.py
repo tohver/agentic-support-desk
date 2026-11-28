@@ -1,17 +1,13 @@
-"""Per-test transactional isolation: every test runs inside a transaction that is rolled back.
-
-Services open their own sessions and call `session.begin()`; with `join_transaction_mode=
-"create_savepoint"` those become savepoints inside the outer test transaction.
-"""
+"""Helpers for integration tests (the rolled-back `sf` fixture lives in `tests/conftest.py`)."""
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from datetime import datetime
 
 import pytest
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from support_agent.db import models as m
 from support_agent.tools.services import CustomerServices, utcnow
@@ -20,19 +16,6 @@ TENANT = "pulsefit"
 ANNA, BEN, CLARA, DAVID, ELIF, FINN, GRETA, HAMID, INES, JAN = (
     f"cus_{i:04d}" for i in range(1, 11)
 )
-
-
-@pytest.fixture
-async def sf(engine: AsyncEngine) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
-    async with engine.connect() as conn:
-        outer = await conn.begin()
-        factory = async_sessionmaker(
-            bind=conn, expire_on_commit=False, join_transaction_mode="create_savepoint"
-        )
-        try:
-            yield factory
-        finally:
-            await outer.rollback()
 
 
 ServicesFactory = Callable[..., CustomerServices]

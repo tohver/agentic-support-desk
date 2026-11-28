@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     # Reasoning effort for OpenAI reasoning models ("none" allows temperature control).
     reasoning_effort_small: str | None = "none"
     reasoning_effort_large: str | None = "low"
+    # OpenAI Responses API instead of Chat Completions. Needed for tool calling with reasoning
+    # models (gpt-5.x rejects function tools + reasoning_effort on /v1/chat/completions).
+    openai_use_responses_api: bool = True
     llm_timeout_s: float = 60.0
     llm_max_retries: int = 2
 
@@ -91,6 +94,15 @@ class Settings(BaseSettings):
 
     # --- storage --------------------------------------------------------------------------
     database_url: str = "postgresql+psycopg://support:support@localhost:5432/support"
+
+    # --- graph limits and decision thresholds ---------------------------------------------
+    # Provisional values; M6 calibrates the thresholds on the labelled evaluation sets.
+    max_turns_per_ticket: int = 8
+    max_tool_rounds: int = 6
+    history_max_turns: int = 6  # turns sent verbatim to the LLM; older ones are digested
+    classifier_min_confidence: float = 0.6
+    evidence_min_score: float = 0.02  # top re-rank score below this: no LLM call, escalate
+    answer_min_confidence: float = 0.02
 
     # --- service --------------------------------------------------------------------------
     default_tenant: str = "pulsefit"
