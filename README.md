@@ -1,4 +1,4 @@
-# Support Decision Agent
+# Agentic Support Desk
 
 Production-style multi-agent customer support for **PulseFit**, a fictional fitness-club chain.
 A LangGraph supervisor classifies each ticket, then answers from the knowledge base (hybrid RAG with
