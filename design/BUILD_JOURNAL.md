@@ -250,6 +250,64 @@ The decisions are written down in ADR-003 (`design/adr/`), and the full numbers 
 
 ---
 
+## 6c. Milestone M5: the "brain" (the agent graph)
+
+**Goal:** connect all the parts into one flow that handles a customer message from start to end:
+understand it, decide who handles it, answer or act, hand over to a human when needed, and save the
+result. The flow is a *graph*: boxes (steps) connected by arrows (what happens next).
+
+How a message travels:
+
+1. **Preparation.** Personal data (e-mail addresses, phone numbers, card numbers) is masked before
+   any AI sees it or anything is saved. Simple "hi" / "thanks" / "bye" messages get a ready-made
+   reply without calling any AI at all (faster and free).
+2. **Three things at the same time.** A small, cheap AI *describes* the message (topic, urgency,
+   mood, does it need the customer's account?). Meanwhile the customer's profile and earlier
+   tickets are loaded, and a follow-up like "and how much does it cost?" is rewritten into a full
+   question for the search. Running them in parallel saves time.
+3. **The supervisor decides the route, with plain rules, not AI.** For example: a blocked account
+   asking about bookings goes to a human; a refund goes to the account assistant; a general question
+   goes to the help-article assistant. Every decision records its reason. These rules can be tested
+   without any AI.
+4. **The help-article assistant** searches the knowledge base. If nothing relevant is found, it does
+   not ask the AI to guess: it hands over to a human. Otherwise the AI must answer only from the
+   numbered articles and say which ones it used; an answer that cites nothing valid is rejected.
+5. **The account assistant** uses the account tools (see M2), for example "list my bookings". For
+   anything that changes the account (book, cancel, freeze, cancel the membership) the flow
+   **pauses and asks the customer to confirm**, showing a summary written by the program (class,
+   time, whether a fee applies). Only after "yes" does the action run.
+6. **Hand-over to a human** picks the team (billing, technical support, ...) and the promised
+   response time by rules from the company's settings. The AI only writes the internal note.
+7. **Saving.** The ticket, the messages and short tags (route, outcome, priority) are saved together,
+   in one step, so they can never be half-saved.
+
+Safety limits: an assistant may pass the message to the other assistant only once; the account
+assistant may use tools at most six times per message; the same failing call is not repeated; after
+eight messages without a solution a human takes over.
+
+**The conversation survives a restart.** Each step's state is stored in PostgreSQL. A test pauses a
+conversation at the "please confirm" step, throws away the program's objects, starts a fresh
+connection and a fresh graph, and the conversation continues exactly where it stopped.
+
+**How it is tested without paying for AI:** a fake AI returns scripted answers ("classify this as a
+booking question", "call the list_bookings tool"), while everything else is real: the graph, the rules,
+the database and the account tools. 31 such tests cover every route and every safety limit, plus 82
+small tests for the rules and helpers. They run in about 20 seconds and need no API key.
+
+**Then one check with the real AI** (not part of the automatic tests) found three problems the fake AI
+could not:
+
+* The newest OpenAI model refuses tools together with its "thinking" mode on the older API. The fix was
+  to switch to OpenAI's newer API (the Responses API), which supports both.
+* The AI sometimes asked for confirmation without saying what would happen. The confirmation text is
+  now written by the program from the booking data, so it is always complete.
+* After the customer said "no", the AI asked for confirmation again, because the tool's message was
+  unclear. The message now says plainly that the customer declined.
+
+Design document: `design/GRAPH.md`; the confirmation decision: ADR-005.
+
+---
+
 ## 7. Mistakes made along the way (and what was learned)
 
 Being honest about mistakes is part of good engineering:
@@ -262,6 +320,12 @@ Being honest about mistakes is part of good engineering:
    and the generator was fixed.
 4. **Speed was measured while another job was running**, which made some timings too high. That
    measurement was repeated on a quiet machine.
+5. **Earlier tool results were cut too short** (600 characters) when sent back to the AI, so in a
+   follow-up like "cancel the yoga one" the booking id could be missing. A test caught it; the limit
+   was raised and the test now checks that every id is still there.
+6. **A database test broke the next test.** Two database reads ran at the same time, and when one
+   failed on purpose (the "wrong customer" test), the other was stopped halfway. The reads now run one
+   after another (it costs a few milliseconds).
 
 ---
 
@@ -278,8 +342,6 @@ Being honest about mistakes is part of good engineering:
 
 | Milestone | What it adds |
 |---|---|
-| M4 | Speed benchmark of the vector index with 10 thousand to 1 million vectors |
-| M5 | The "brain": a LangGraph flow that classifies, routes, answers, acts and escalates, tested without real AI calls |
 | M6 | Real models, confidence calibration, escalation rules, and quality measurement |
 | M7 | Long-term memory of each customer |
 | M8 | Web API, security, demo chat screen |
@@ -307,3 +369,9 @@ Being honest about mistakes is part of good engineering:
 | JWT | A signed token proving who the user is. |
 | Docker | Runs services in containers, the same way on every computer. |
 | Commit / branch | A saved version of the code / a parallel line of work in git. |
+| Graph / node | The flow of steps an agent system follows / one step in it. |
+| Supervisor | The step that decides which assistant handles a message. |
+| Interrupt | Pausing the flow to wait for a person (here: the customer's "yes" or "no"). |
+| Checkpointer | Saves the flow's state after every step, so it can continue after a restart. |
+| Human-in-the-loop | A person must approve before an important action happens. |
+| PII | Personally identifiable information, e.g. e-mail address or phone number. |
