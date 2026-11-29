@@ -119,6 +119,9 @@ See [ADR-005](adr/ADR-005-human-in-the-loop.md).
 | classifier error | escalate (rule 6) |
 | retrieval error, answer error, account LLM error | escalate with the reason |
 | no relevant article (top re-rank score below threshold) | escalate, no answer LLM call |
+| answer with unsupported sentences or low calibrated confidence | escalate, the answer is not sent |
+| groundedness check fails | treated as 0 % grounded (fail closed) |
+| message in another language than the KB | translated by the query builder before retrieval |
 | more than `MAX_TOOL_ROUNDS` tool rounds | escalate |
 | the same failing tool call repeated in a message | not executed again, escalate |
 | hand-off twice in one message | escalate |
@@ -128,11 +131,12 @@ See [ADR-005](adr/ADR-005-human-in-the-loop.md).
 
 `tests/graph/` runs the real graph with a scripted `BaseChatModel` (structured outputs and tool calls
 go through LangChain's own parsing), a stub knowledge search and the real tool services on a
-rolled-back database. 31 graph tests cover every route, each supervisor escalation rule, re-routing
+rolled-back database. 37 graph tests cover every route, each supervisor escalation rule, re-routing
 (once, then escalate), interrupt → approve / decline, injected text, the tool-escalation flag
 overriding the model, the tool-loop limit, repeated failures, follow-ups that reuse earlier ids, PII
-masking and ticket ownership. `test_persistence.py` interrupts a thread, opens a **new**
-`AsyncPostgresSaver` connection and a **new** compiled graph, and resumes it.
+masking, ticket ownership, unsupported answers, the calibrated threshold and translation for
+retrieval. `test_persistence.py` interrupts a thread, opens a **new** `AsyncPostgresSaver`
+connection and a **new** compiled graph, and resumes it.
 
-Thresholds (`CLASSIFIER_MIN_CONFIDENCE`, `EVIDENCE_MIN_SCORE`, `ANSWER_MIN_CONFIDENCE`) are
-provisional until they are calibrated on the labelled sets in M6.
+The thresholds and the confidence model come from `config/calibration.json`, fitted on the labelled
+sets by `scripts/calibrate.py` (see [EVALUATION.md](EVALUATION.md)).
