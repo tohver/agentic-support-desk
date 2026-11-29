@@ -109,6 +109,13 @@ async def test_search_marks_classes_outside_plan(svc: ServicesFactory) -> None:
     assert all(not c["included_in_plan"] for c in r.data["classes"])
 
 
+async def test_search_filters_by_club_name(svc: ServicesFactory) -> None:
+    r = await svc(BEN).search_classes(club="kreuzberg", limit=25)
+    assert r.ok
+    assert r.data["classes"]
+    assert {c["club"] for c in r.data["classes"]} == {"PulseFit Berlin Kreuzberg"}
+
+
 # ------------------------------------------------------------------------------ booking rules
 
 
