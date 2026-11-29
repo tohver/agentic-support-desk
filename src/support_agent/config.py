@@ -70,12 +70,14 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_base_url: str | None = None
     anthropic_api_key: SecretStr | None = None
+    anthropic_base_url: str | None = None  # e.g. a gateway; None = api.anthropic.com
 
     # A model name may be plain ("gpt-5.5", uses the active profile) or "provider:model"
     # (e.g. "anthropic:claude-sonnet-5-5"), which selects that provider for this tier only.
     model_small: str | None = None
     model_large: str | None = None
-    # Reasoning effort for OpenAI reasoning models ("none" allows temperature control).
+    # Reasoning effort. OpenAI reasoning models: "none" allows temperature control. Claude:
+    # mapped to `output_config.effort` ("none" -> "low", the lowest level Claude 5.x accepts).
     reasoning_effort_small: str | None = "none"
     reasoning_effort_large: str | None = "low"
     # OpenAI Responses API instead of Chat Completions. Needed for tool calling with reasoning
@@ -87,7 +89,8 @@ class Settings(BaseSettings):
     embedding_profile: EmbeddingProfile = EmbeddingProfile.AUTO
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int = 512
-    local_embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # Matryoshka-trained (768 -> 512 without retraining), so it fits the 512-dim index column.
+    local_embedding_model: str = "Snowflake/snowflake-arctic-embed-m-v1.5"
 
     reranker: RerankerKind = RerankerKind.LOCAL
     reranker_model: str = "cross-encoder/ms-marco-MiniLM-L6-v2"
@@ -96,13 +99,17 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://support:support@localhost:5432/support"
 
     # --- graph limits and decision thresholds ---------------------------------------------
-    # Provisional values; M6 calibrates the thresholds on the labelled evaluation sets.
     max_turns_per_ticket: int = 8
     max_tool_rounds: int = 6
     history_max_turns: int = 6  # turns sent verbatim to the LLM; older ones are digested
-    classifier_min_confidence: float = 0.6
-    evidence_min_score: float = 0.02  # top re-rank score below this: no LLM call, escalate
-    answer_min_confidence: float = 0.02
+    # Thresholds come from the calibration file written by scripts/calibrate.py. Setting one of
+    # the variables below overrides the file (experiments only; the eval report states it).
+    calibration_file: Path | None = PROJECT_ROOT / "config" / "calibration.json"
+    classifier_min_confidence: float | None = None
+    evidence_min_score: float | None = None  # top re-rank score below this: no LLM call
+    answer_min_confidence: float | None = None  # calibrated probability of a correct answer
+    # Retrieval runs in the knowledge base's language; other languages are translated first.
+    kb_language: str = "en"
 
     # --- service --------------------------------------------------------------------------
     default_tenant: str = "pulsefit"
@@ -117,6 +124,11 @@ class Settings(BaseSettings):
     langfuse_host: str | None = Field(default=None, alias="LANGFUSE_HOST")
 
     environment: Literal["dev", "test", "prod"] = "dev"
+
+    @field_validator("calibration_file")
+    @classmethod
+    def _relative_to_project(cls, v: Path | None) -> Path | None:
+        return v if v is None or v.is_absolute() else PROJECT_ROOT / v
 
     @field_validator("jwt_secret")
     @classmethod

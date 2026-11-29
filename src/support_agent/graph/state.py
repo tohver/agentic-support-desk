@@ -181,7 +181,8 @@ class TurnState(BaseModel):
     handled_by: Route | None = None
     evidence: EvidenceSummary | None = None
     citations: list[Citation] = Field(default_factory=list)
-    confidence: float | None = None
+    groundedness: float | None = None  # share of answer sentences supported by the citations
+    confidence: float | None = None  # calibrated probability that the KB answer is correct
     tool_rounds: int = 0
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)
     escalation_trigger: str | None = None  # why a specialist/tool asked for a human

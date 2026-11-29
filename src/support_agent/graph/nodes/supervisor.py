@@ -16,9 +16,9 @@ from support_agent.graph.state import CustomerContext, GraphState, Route
 
 
 def build_supervisor(deps: GraphDeps) -> NodeFn:
-    s = deps.settings
     limits = RoutingLimits(
-        max_turns=s.max_turns_per_ticket, min_classifier_confidence=s.classifier_min_confidence
+        max_turns=deps.settings.max_turns_per_ticket,
+        min_classifier_confidence=deps.calibration.classifier_min_confidence,
     )
 
     async def supervisor(state: GraphState) -> dict[str, Any]:
