@@ -45,6 +45,11 @@ def thread_config(ticket_id: str) -> RunnableConfig:
     return {"configurable": {"thread_id": ticket_id}}
 
 
+async def pending_confirmation(graph: SupportGraph, ticket_id: str) -> ConfirmationRequest | None:
+    """The action waiting for the customer's yes/no, if any."""
+    return await _pending(graph, ticket_id)
+
+
 async def _pending(graph: SupportGraph, ticket_id: str) -> ConfirmationRequest | None:
     snapshot = await graph.aget_state(thread_config(ticket_id))
     for intr in snapshot.interrupts:
