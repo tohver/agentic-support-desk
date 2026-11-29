@@ -93,6 +93,7 @@ class ConfirmationRequest(BaseModel):
     args: dict[str, Any]
     summary: str
     agent_message: str | None = None
+    requested_at: datetime | None = None  # the API lets a confirmation expire (I-9)
 
 
 SUMMARIES: dict[str, str] = {
@@ -288,6 +289,7 @@ def build_tools_node(deps: GraphDeps) -> NodeFn:
                     args=call["args"],
                     summary=await preview_action(services, call["name"], call["args"], deps.now()),
                     agent_message=text_of(last).strip() or None,
+                    requested_at=deps.now(),
                 )
                 decisions[call["id"] or ""] = approved(interrupt(request.model_dump(mode="json")))
 

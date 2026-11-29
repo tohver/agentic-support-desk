@@ -127,7 +127,9 @@ class Settings(BaseSettings):
     default_tenant: str = "pulsefit"
     jwt_secret: SecretStr = SecretStr("dev-only-secret-change-me-in-production-0123456789")
     jwt_algorithm: str = "HS256"
-    rate_limit_per_minute: int = 30
+    rate_limit_per_minute: int = 30  # API requests per customer (messages, confirmations)
+    max_message_chars: int = 4000
+    confirmation_ttl_minutes: int = 15  # a pending yes/no older than this is declined
     log_level: str = "INFO"
 
     # --- tracing --------------------------------------------------------------------------
