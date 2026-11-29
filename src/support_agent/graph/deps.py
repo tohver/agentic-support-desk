@@ -16,6 +16,7 @@ from langchain_core.language_models import BaseChatModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from support_agent.config import Settings, Tier
+from support_agent.rag.confidence import Calibration, load_calibration
 from support_agent.rag.retrieval import RetrievalResult
 
 if TYPE_CHECKING:
@@ -60,6 +61,7 @@ class GraphDeps:
     session_factory: async_sessionmaker[AsyncSession]
     now: Callable[[], datetime] = utcnow
     memory: MemoryReader = field(default_factory=NoMemory)
+    calibration: Calibration = field(default_factory=Calibration.provisional)
 
     @classmethod
     def from_settings(
@@ -70,10 +72,11 @@ class GraphDeps:
         from support_agent.rag.rerank import build_reranker_with_fallback
         from support_agent.rag.retrieval import Retriever
 
+        reranker = build_reranker_with_fallback(settings)
         retriever = Retriever(
             session_factory,
             llm.embeddings(settings),
-            build_reranker_with_fallback(settings),
+            reranker,
             settings.default_tenant,
             llm.embedding_identity(settings),
         )
@@ -83,4 +86,27 @@ class GraphDeps:
             large=llm.chat_model(Tier.LARGE, temperature=0.2, settings=settings),
             knowledge=retriever,
             session_factory=session_factory,
+            calibration=calibration_for(settings, reranker.name),
         )
+
+
+def model_identity(settings: Settings, reranker: str) -> dict[str, str]:
+    """What a calibration depends on: re-fit when any of these change."""
+    from support_agent import llm
+
+    large, small = (llm.resolve_model(t, settings) for t in (Tier.LARGE, Tier.SMALL))
+    return {
+        "large": large.model,  # the profile (proxy or direct) does not change the model
+        "small": small.model,
+        "reranker": reranker,
+        "embedding": llm.embedding_identity(settings),
+    }
+
+
+def calibration_for(settings: Settings, reranker: str) -> Calibration:
+    cal = load_calibration(settings.calibration_file, model_identity(settings, reranker))
+    return cal.with_overrides(
+        classifier_min_confidence=settings.classifier_min_confidence,
+        evidence_min_score=settings.evidence_min_score,
+        answer_min_confidence=settings.answer_min_confidence,
+    )
