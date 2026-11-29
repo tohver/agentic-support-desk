@@ -5,10 +5,8 @@ decision was made. It is written for someone who is new to AI agents and does no
 technical terms yet. Each term is explained the first time it appears, and there is a short
 glossary at the end.
 
-Status (2026-11-29): milestones M0–M8 are finished. M0–M5 are merged into the main version on
-GitHub; M6 (measured quality and calibrated decisions), M7 (long-term memory) and M8 (web API,
-security, demo screen) are waiting for your review as pull requests. M9 (tracing, speed and cost)
-is next.
+Status (2026-11-29): milestones M0–M8 are finished and merged into the main version on GitHub.
+M9 (tracing, speed and cost) is next.
 
 ---
 
@@ -48,11 +46,13 @@ them later is expensive.
 | D7 | Where does it run? | On your computer with Docker | Docker starts the database and services with one command, the same way on every machine. A public online demo would cost money and risk leaking the API budget. |
 | D8 | Public repository and licence? | Public on GitHub, MIT licence; the specification folders `docs/` and `solution/` are **not** published | MIT is the standard open licence for portfolios. The specification and the old course code are not portfolio content. |
 
-**Changed later (M6):** the course budget for OpenAI models ran out, so the measurements since M6
-use Anthropic's Claude (Haiku 5.5 for small tasks, Sonnet 5.5 for answers) through the same
-proxy service, and a free embedding model that runs on this computer
+**Changed later (M6):** the course budget for OpenAI models ($5 per key) ran out, so the
+measurements since M6 use Anthropic's Claude (Haiku 5.5 for small tasks, Sonnet 5.5 for answers)
+through the same proxy service, and a free embedding model that runs on this computer
 (`snowflake-arctic-embed-m-v1.5`, also 512 numbers). The OpenAI setup still works; switching back
-is one setting plus re-building the search index.
+is one setting plus re-building the search index. The Claude access has a much larger budget, and
+you decided that measurements are not to be cut down to save money: quality of the evidence comes
+first, and the cost of each run is reported instead.
 
 ---
 
@@ -575,11 +575,11 @@ Being honest about mistakes is part of good engineering:
   description: one sentence on what it adds and one line on how it was checked.
 * **Only you decide when a pull request is merged.** Merges keep the individual commits (no
   "squash"), so the history shows each small, described step.
-* So far: #1 (review of the evaluation questions), #2 (speed benchmark, ADRs, this journal) and #3
-  (the agent flow, M5) are merged. #4 (M6, quality and calibration) and #5 (M7, long-term memory)
-  are open, and the M8 pull request is built on #5. Each is built on the previous one, so after a
-  merge the next pull request is pointed at the main version *before* the merged branch is deleted
-  (the lesson from mistake 7).
+* So far all pull requests are merged: #1 (review of the evaluation questions), #2 (speed
+  benchmark, ADRs, this journal), #3 (the agent flow, M5), #4 (M6, quality and calibration), #5
+  (M7, long-term memory) and #6 (M8, web API and demo). #4–#6 were built on top of each other, so
+  after each merge the next pull request was pointed at the main version *before* the merged
+  branch was deleted (the lesson from mistake 7).
 * Some files stay only on your computer and are never published: the specification (`docs/`), the old
   course code (`solution/`) and `.env` with the API keys.
 
@@ -589,7 +589,7 @@ Being honest about mistakes is part of good engineering:
 
 | Milestone | What it adds |
 |---|---|
-| M9 | Tracing, speed and cost measurement |
+| M9 | Tracing (Langfuse), time per step and per route, cost per ticket from measured token use, caches, and the open speed and quality issues (keyword search at scale, streaming the first words, the "friend/guest" search gap, a stricter groundedness check) |
 | M10 | Final polish of the portfolio page |
 
 ---
