@@ -111,6 +111,17 @@ class Settings(BaseSettings):
     # Retrieval runs in the knowledge base's language; other languages are translated first.
     kb_language: str = "en"
 
+    # --- long-term memory (M7) ----------------------------------------------------------------
+    memory_enabled: bool = True
+    memory_recall_limit: int = 3  # ticket summaries per turn (all preferences are recalled)
+    memory_summary_ttl_days: int = 365  # retention, counted from the last write
+    memory_preference_ttl_days: int = 730
+    # Cosine similarity above which two ticket summaries are one memory. Chosen on
+    # data/eval/memory_pairs.jsonl (scripts/eval.py --suite memory); re-check after an
+    # embedding change.
+    memory_dedup_min_similarity: float = 0.85
+    memory_idle_hours: int = 24  # open tickets without activity this long are consolidated
+
     # --- service --------------------------------------------------------------------------
     default_tenant: str = "pulsefit"
     jwt_secret: SecretStr = SecretStr("dev-only-secret-change-me-in-production-0123456789")

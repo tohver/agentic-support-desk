@@ -321,6 +321,7 @@ class CustomerServices:
         city: str | None = None,
         on_date: date | None = None,
         limit: int = 10,
+        club: str | None = None,
     ) -> ToolResult:
         async with self.session_factory() as session:
             policy = await self._get_policy(session)
@@ -342,6 +343,8 @@ class CustomerServices:
                 stmt = stmt.where(m.BookableItem.title.ilike(f"%{title}%"))
             if city:
                 stmt = stmt.where(m.Club.city.ilike(f"%{city}%"))
+            if club:
+                stmt = stmt.where(m.Club.name.ilike(f"%{club}%"))
             if on_date:
                 start = datetime.combine(on_date, datetime.min.time(), tzinfo=UTC)
                 stmt = stmt.where(

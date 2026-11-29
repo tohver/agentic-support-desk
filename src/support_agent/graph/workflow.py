@@ -5,7 +5,8 @@
                                          └──────────► supervisor ◄──── hand-off (once)  │
                                  ┌──────────────┬──────┴───────┐                      │
                             knowledge        account ⇄ tools(interrupt)   escalation  │
-                                 └── answer ────┴── reply ──────┴──────────► persist ◄─┘ → END
+                                 └── answer ────┴── reply ──────┴──────────► persist ◄─┘
+                                                                  → memory_consolidation → END
 
 One thread per ticket (`thread_id = ticket_id`); `PostgresSaver` keeps it across restarts.
 """
@@ -34,6 +35,7 @@ from support_agent.graph.nodes.classifier import build_classifier
 from support_agent.graph.nodes.context import build_context_loader, build_query_builder
 from support_agent.graph.nodes.escalation import build_escalation_agent
 from support_agent.graph.nodes.knowledge import after_specialist, build_knowledge_agent
+from support_agent.graph.nodes.memory import build_memory_consolidation
 from support_agent.graph.nodes.persist import build_persist
 from support_agent.graph.nodes.preprocess import preprocess
 from support_agent.graph.nodes.smalltalk import smalltalk_reply
@@ -64,6 +66,7 @@ def build_graph(
     g.add_node("tools", build_tools_node(deps))
     g.add_node("escalation", build_escalation_agent(deps))
     g.add_node("persist", build_persist(deps))
+    g.add_node("memory_consolidation", build_memory_consolidation(deps))
 
     g.add_edge(START, "preprocess")
     g.add_conditional_edges("preprocess", after_preprocess, ["smalltalk", *FAN_OUT])
@@ -76,7 +79,8 @@ def build_graph(
     g.add_conditional_edges("tools", after_tools, ["account", "escalation"])
     g.add_edge("smalltalk", "persist")
     g.add_edge("escalation", "persist")
-    g.add_edge("persist", END)
+    g.add_edge("persist", "memory_consolidation")
+    g.add_edge("memory_consolidation", END)
     return g.compile(checkpointer=checkpointer)
 
 

@@ -86,11 +86,15 @@ def build_mcp_server(
 
     @mcp.tool(annotations=READ_ONLY)
     async def search_classes(
-        title: str | None = None, city: str | None = None, on_date: date | None = None
+        title: str | None = None,
+        city: str | None = None,
+        on_date: date | None = None,
+        club: str | None = None,
     ) -> dict[str, Any]:
-        """Bookable classes in the next 14 days."""
+        """Bookable classes in the next 14 days (club: part of the club name)."""
         svc = services()
-        return (await svc.search_classes(title=title, city=city, on_date=on_date)).compact()
+        result = await svc.search_classes(title=title, city=city, on_date=on_date, club=club)
+        return result.compact()
 
     @mcp.tool(annotations=READ_ONLY)
     async def list_payments() -> dict[str, Any]:
