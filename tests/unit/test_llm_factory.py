@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from langchain_anthropic import ChatAnthropic
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+from pydantic import BaseModel
 
 from support_agent.config import EmbeddingProfile, ModelProfile, Settings, Tier
 from support_agent.llm import (
@@ -67,6 +68,58 @@ def test_qualified_model_name_switches_provider_per_tier() -> None:
     assert resolve_model(Tier.LARGE, s).provider == "anthropic"
     assert resolve_model(Tier.SMALL, s).provider == "vocareum"
     assert isinstance(chat_model(Tier.LARGE, settings=s), ChatAnthropic)
+
+
+def test_anthropic_profile_uses_base_url_effort_and_no_sampling_params() -> None:
+    s = make(
+        model_profile=ModelProfile.ANTHROPIC,
+        anthropic_api_key="ant-key",
+        anthropic_base_url="https://proxy.example",
+        reasoning_effort_small="none",
+        reasoning_effort_large="low",
+    )
+    small = chat_model(Tier.SMALL, settings=s, temperature=0.0)
+    large = chat_model(Tier.LARGE, settings=s, temperature=0.0)
+    assert isinstance(small, ChatAnthropic)
+    assert isinstance(large, ChatAnthropic)
+    assert small.model == "claude-haiku-5-5"
+    assert large.model == "claude-sonnet-5-5"
+    assert small.anthropic_api_url == "https://proxy.example"
+    assert small.reasoning_effort == "low"  # "none" is not a Claude level
+    assert large.reasoning_effort == "low"
+    assert small.temperature is None  # Claude 5.x rejects non-default sampling parameters
+    assert describe(s)["base_url_small"] == "https://proxy.example"
+
+
+def test_older_claude_keeps_temperature() -> None:
+    s = make(
+        model_profile=ModelProfile.ANTHROPIC,
+        anthropic_api_key="ant-key",
+        model_small="claude-haiku-4-5",
+    )
+    model = chat_model(Tier.SMALL, settings=s, temperature=0.0)
+    assert isinstance(model, ChatAnthropic)
+    assert model.temperature == 0.0
+
+
+def test_claude_structured_output_uses_json_schema() -> None:
+    class Verdict(BaseModel):
+        ok: bool
+
+    s = make(model_profile=ModelProfile.ANTHROPIC, anthropic_api_key="ant-key")
+    bound = chat_model(Tier.LARGE, settings=s).with_structured_output(Verdict)
+    first = bound.first  # type: ignore[attr-defined]
+    assert "format" in first.kwargs["output_config"]
+    assert "tool_choice" not in first.kwargs
+
+
+def test_claude_forced_tool_choice_becomes_auto() -> None:
+    class Ping(BaseModel):
+        ok: bool
+
+    s = make(model_profile=ModelProfile.ANTHROPIC, anthropic_api_key="ant-key")
+    bound = chat_model(Tier.LARGE, settings=s).bind_tools([Ping], tool_choice="any")
+    assert bound.kwargs["tool_choice"] == {"type": "auto"}  # type: ignore[attr-defined]
 
 
 def test_reasoning_model_gets_temperature_only_without_reasoning() -> None:
