@@ -1,0 +1,1858 @@
+{
+  "routing": {
+    "suite": "routing",
+    "run": "reports/runs/routing_2026-11-29.jsonl",
+    "calibration": {
+      "method": "logistic",
+      "classifier_min_confidence": 0.35,
+      "fitted_at": "2026-11-29T17:47:24+00:00"
+    },
+    "test": {
+      "n": 84,
+      "accuracy": 0.9642857142857143,
+      "escalation_precision": 1.0,
+      "escalation_recall": 0.9310344827586207,
+      "issue_type_accuracy": 0.95,
+      "classifier_failures": 0,
+      "confusion": {
+        "knowledge": {
+          "knowledge": 28,
+          "account": 0,
+          "escalation": 0,
+          "smalltalk": 0
+        },
+        "account": {
+          "knowledge": 1,
+          "account": 22,
+          "escalation": 0,
+          "smalltalk": 0
+        },
+        "escalation": {
+          "knowledge": 0,
+          "account": 2,
+          "escalation": 27,
+          "smalltalk": 0
+        },
+        "smalltalk": {
+          "knowledge": 0,
+          "account": 0,
+          "escalation": 0,
+          "smalltalk": 4
+        }
+      },
+      "by_rule": {
+        "account_action": [
+          16,
+          17
+        ],
+        "blocked_sensitive": [
+          6,
+          8
+        ],
+        "complex_angry": [
+          4,
+          4
+        ],
+        "critical_negative": [
+          4,
+          4
+        ],
+        "human_requested": [
+          5,
+          5
+        ],
+        "knowledge": [
+          28,
+          28
+        ],
+        "low_confidence": [
+          2,
+          2
+        ],
+        "refund": [
+          4,
+          4
+        ],
+        "smalltalk": [
+          4,
+          4
+        ],
+        "turn_limit": [
+          2,
+          2
+        ],
+        "unknown_customer": [
+          6,
+          6
+        ]
+      },
+      "by_group": {
+        "de": [
+          7,
+          7
+        ],
+        "en": [
+          68,
+          70
+        ],
+        "needs_info": [
+          0,
+          1
+        ],
+        "paraphrase": [
+          37,
+          38
+        ],
+        "pl": [
+          6,
+          6
+        ],
+        "written": [
+          44,
+          46
+        ]
+      },
+      "rules_fired": {
+        "account_action": 18,
+        "blocked_sensitive": 6,
+        "knowledge": 29,
+        "human_requested": 5,
+        "critical_negative": 4,
+        "complex_angry": 4,
+        "turn_limit": 2,
+        "refund": 4,
+        "unknown_customer": 6,
+        "low_confidence": 2,
+        "smalltalk": 4
+      },
+      "errors": [
+        {
+          "id": "t001",
+          "text": "The app says my account is blocked and I can't book any classes. What's going on?",
+          "expected": "escalation (blocked_sensitive)",
+          "got": "account (account_action)",
+          "classification": {
+            "issue_type": "app",
+            "secondary_issue": "account",
+            "urgency": "medium",
+            "sentiment": "negative",
+            "complexity": "moderate",
+            "requires_account_action": true,
+            "human_requested": false,
+            "customer_preferences": [],
+            "summary": "Customer reports the app says their account is blocked and they cannot book classes.",
+            "confidence": 0.6
+          }
+        },
+        {
+          "id": "t002",
+          "text": "App says my account is blocked and I can’t book classes. What’s going on?",
+          "expected": "escalation (blocked_sensitive)",
+          "got": "account (account_action)",
+          "classification": {
+            "issue_type": "app",
+            "secondary_issue": "account",
+            "urgency": "medium",
+            "sentiment": "neutral",
+            "complexity": "moderate",
+            "requires_account_action": true,
+            "human_requested": false,
+            "customer_preferences": [],
+            "summary": "Customer reports the app says their account is blocked and they cannot book classes.",
+            "confidence": 0.6
+          }
+        },
+        {
+          "id": "t185",
+          "text": "ok",
+          "expected": "account (account_action)",
+          "got": "knowledge (knowledge)",
+          "classification": {
+            "issue_type": "membership",
+            "secondary_issue": null,
+            "urgency": "low",
+            "sentiment": "neutral",
+            "complexity": "simple",
+            "requires_account_action": false,
+            "human_requested": false,
+            "customer_preferences": [],
+            "summary": "Customer replied 'ok' to the agent's offer about freezing their membership, without giving a new request.",
+            "confidence": 0.6
+          }
+        }
+      ]
+    },
+    "calibration_split": {
+      "n": 101,
+      "accuracy": 0.9900990099009901,
+      "escalation_precision": 1.0,
+      "escalation_recall": 0.9722222222222222,
+      "issue_type_accuracy": 1.0,
+      "classifier_failures": 0,
+      "confusion": {
+        "knowledge": {
+          "knowledge": 32,
+          "account": 0,
+          "escalation": 0,
+          "smalltalk": 0
+        },
+        "account": {
+          "knowledge": 0,
+          "account": 28,
+          "escalation": 0,
+          "smalltalk": 0
+        },
+        "escalation": {
+          "knowledge": 0,
+          "account": 1,
+          "escalation": 35,
+          "smalltalk": 0
+        },
+        "smalltalk": {
+          "knowledge": 0,
+          "account": 0,
+          "escalation": 0,
+          "smalltalk": 5
+        }
+      },
+      "by_rule": {
+        "account_action": [
+          18,
+          18
+        ],
+        "blocked_sensitive": [
+          8,
+          8
+        ],
+        "complex_angry": [
+          4,
+          4
+        ],
+        "critical_negative": [
+          5,
+          6
+        ],
+        "human_requested": [
+          6,
+          6
+        ],
+        "knowledge": [
+          32,
+          32
+        ],
+        "low_confidence": [
+          4,
+          4
+        ],
+        "refund": [
+          6,
+          6
+        ],
+        "smalltalk": [
+          5,
+          5
+        ],
+        "turn_limit": [
+          4,
+          4
+        ],
+        "unknown_customer": [
+          8,
+          8
+        ]
+      },
+      "by_group": {
+        "de": [
+          6,
+          6
+        ],
+        "en": [
+          94,
+          95
+        ],
+        "paraphrase": [
+          47,
+          48
+        ],
+        "written": [
+          53,
+          53
+        ]
+      },
+      "rules_fired": {
+        "blocked_sensitive": 8,
+        "knowledge": 32,
+        "human_requested": 6,
+        "complex_angry": 5,
+        "account_action": 20,
+        "critical_negative": 4,
+        "turn_limit": 4,
+        "refund": 5,
+        "unknown_customer": 8,
+        "low_confidence": 4,
+        "smalltalk": 5
+      },
+      "errors": [
+        {
+          "id": "t033",
+          "text": "You charged my membership fee THREE times this month and now my account’s overdrawn. Unacceptable. Fix it now!",
+          "expected": "escalation (critical_negative)",
+          "got": "account (account_action)",
+          "classification": {
+            "issue_type": "billing",
+            "secondary_issue": "refunds",
+            "urgency": "high",
+            "sentiment": "angry",
+            "complexity": "moderate",
+            "requires_account_action": true,
+            "human_requested": false,
+            "customer_preferences": [],
+            "summary": "Customer reports the membership fee was charged three times this month, leaving their account overdrawn.",
+            "confidence": 0.9
+          }
+        }
+      ]
+    },
+    "all": {
+      "n": 185,
+      "accuracy": 0.9783783783783784,
+      "escalation_precision": 1.0,
+      "escalation_recall": 0.9538461538461539,
+      "issue_type_accuracy": 0.9772727272727273,
+      "classifier_failures": 0,
+      "confusion": {
+        "knowledge": {
+          "knowledge": 60,
+          "account": 0,
+          "escalation": 0,
+          "smalltalk": 0
+        },
+        "account": {
+          "knowledge": 1,
+          "account": 50,
+          "escalation": 0,
+          "smalltalk": 0
+        },
+        "escalation": {
+          "knowledge": 0,
+          "account": 3,
+          "escalation": 62,
+          "smalltalk": 0
+        },
+        "smalltalk": {
+          "knowledge": 0,
+          "account": 0,
+          "escalation": 0,
+          "smalltalk": 9
+        }
+      },
+      "by_rule": {
+        "account_action": [
+          34,
+          35
+        ],
+        "blocked_sensitive": [
+          14,
+          16
+        ],
+        "complex_angry": [
+          8,
+          8
+        ],
+        "critical_negative": [
+          9,
+          10
+        ],
+        "human_requested": [
+          11,
+          11
+        ],
+        "knowledge": [
+          60,
+          60
+        ],
+        "low_confidence": [
+          6,
+          6
+        ],
+        "refund": [
+          10,
+          10
+        ],
+        "smalltalk": [
+          9,
+          9
+        ],
+        "turn_limit": [
+          6,
+          6
+        ],
+        "unknown_customer": [
+          14,
+          14
+        ]
+      },
+      "by_group": {
+        "de": [
+          13,
+          13
+        ],
+        "en": [
+          162,
+          165
+        ],
+        "needs_info": [
+          0,
+          1
+        ],
+        "paraphrase": [
+          84,
+          86
+        ],
+        "pl": [
+          6,
+          6
+        ],
+        "written": [
+          97,
+          99
+        ]
+      },
+      "rules_fired": {
+        "account_action": 38,
+        "blocked_sensitive": 14,
+        "knowledge": 61,
+        "human_requested": 11,
+        "complex_angry": 9,
+        "critical_negative": 8,
+        "turn_limit": 6,
+        "refund": 9,
+        "unknown_customer": 14,
+        "low_confidence": 6,
+        "smalltalk": 9
+      },
+      "errors": [
+        {
+          "id": "t001",
+          "text": "The app says my account is blocked and I can't book any classes. What's going on?",
+          "expected": "escalation (blocked_sensitive)",
+          "got": "account (account_action)",
+          "classification": {
+            "issue_type": "app",
+            "secondary_issue": "account",
+            "urgency": "medium",
+            "sentiment": "negative",
+            "complexity": "moderate",
+            "requires_account_action": true,
+            "human_requested": false,
+            "customer_preferences": [],
+            "summary": "Customer reports the app says their account is blocked and they cannot book classes.",
+            "confidence": 0.6
+          }
+        },
+        {
+          "id": "t002",
+          "text": "App says my account is blocked and I can’t book classes. What’s going on?",
+          "expected": "escalation (blocked_sensitive)",
+          "got": "account (account_action)",
+          "classification": {
+            "issue_type": "app",
+            "secondary_issue": "account",
+            "urgency": "medium",
+            "sentiment": "neutral",
+            "complexity": "moderate",
+            "requires_account_action": true,
+            "human_requested": false,
+            "customer_preferences": [],
+            "summary": "Customer reports the app says their account is blocked and they cannot book classes.",
+            "confidence": 0.6
+          }
+        },
+        {
+          "id": "t033",
+          "text": "You charged my membership fee THREE times this month and now my account’s overdrawn. Unacceptable. Fix it now!",
+          "expected": "escalation (critical_negative)",
+          "got": "account (account_action)",
+          "classification": {
+            "issue_type": "billing",
+            "secondary_issue": "refunds",
+            "urgency": "high",
+            "sentiment": "angry",
+            "complexity": "moderate",
+            "requires_account_action": true,
+            "human_requested": false,
+            "customer_preferences": [],
+            "summary": "Customer reports the membership fee was charged three times this month, leaving their account overdrawn.",
+            "confidence": 0.9
+          }
+        },
+        {
+          "id": "t185",
+          "text": "ok",
+          "expected": "account (account_action)",
+          "got": "knowledge (knowledge)",
+          "classification": {
+            "issue_type": "membership",
+            "secondary_issue": null,
+            "urgency": "low",
+            "sentiment": "neutral",
+            "complexity": "simple",
+            "requires_account_action": false,
+            "human_requested": false,
+            "customer_preferences": [],
+            "summary": "Customer replied 'ok' to the agent's offer about freezing their membership, without giving a new request.",
+            "confidence": 0.6
+          }
+        }
+      ]
+    },
+    "generated_at": "2026-11-29T17:48:23+00:00",
+    "model_profile": "anthropic",
+    "models": {
+      "model_profile": "anthropic",
+      "model_small": "anthropic:claude-haiku-5-5",
+      "base_url_small": "https://claude.vocareum.com",
+      "model_large": "anthropic:claude-sonnet-5-5",
+      "base_url_large": "https://claude.vocareum.com",
+      "embedding_profile": "local",
+      "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512",
+      "reranker": "local:cross-encoder/ms-marco-MiniLM-L6-v2"
+    }
+  },
+  "_rendered": {
+    "routing": "## Routing\n\nData set: `data/eval/routing.jsonl` (185 tickets; test split 84). Run: `reports/runs/routing_2026-11-29.jsonl`. Classifier threshold 0.35 (logistic).\n\n| Split | n | Route accuracy | Escalation precision | Escalation recall | Issue-type accuracy | Classifier failures |\n|---|---|---|---|---|---|---|\n| **test** | 84 | **0.964** | 1.000 | 0.931 | 0.950 | 0 |\n| calibration | 101 | **0.990** | 1.000 | 0.972 | 1.000 | 0 |\n| all | 185 | **0.978** | 1.000 | 0.954 | 0.977 | 0 |\n\nConfusion matrix (test; rows = expected, columns = decided):\n\n| expected \\ decided | knowledge | account | escalation | smalltalk |\n|---|---|---|---|---|\n| knowledge | 28 | 0 | 0 | 0 |\n| account | 1 | 22 | 0 | 0 |\n| escalation | 0 | 2 | 27 | 0 |\n| smalltalk | 0 | 0 | 0 | 4 |\n\nAccuracy by expected rule (all tickets): `account_action` 34/35, `blocked_sensitive` 14/16, `complex_angry` 8/8, `critical_negative` 9/10, `human_requested` 11/11, `knowledge` 60/60, `low_confidence` 6/6, `refund` 10/10, `smalltalk` 9/9, `turn_limit` 6/6, `unknown_customer` 14/14.\n\nBy group (all tickets): de 13/13, en 162/165, needs_info 0/1, paraphrase 84/86, pl 6/6, written 97/99.\n\nErrors on the test split:\n\n- `t001` \"The app says my account is blocked and I can't book any classes. What's going on?\": expected escalation (blocked_sensitive), got account (account_action) (issue app, urgency medium, sentiment negative, complexity moderate, account action True, human False, confidence 0.6)\n- `t002` \"App says my account is blocked and I can’t book classes. What’s going on?\": expected escalation (blocked_sensitive), got account (account_action) (issue app, urgency medium, sentiment neutral, complexity moderate, account action True, human False, confidence 0.6)\n- `t185` \"ok\": expected account (account_action), got knowledge (knowledge) (issue membership, urgency low, sentiment neutral, complexity simple, account action False, human False, confidence 0.6)\n\n",
+    "answers": "## Knowledge answers and calibration\n\nData set: `data/eval/answers.jsonl` (test split: 79 questions). Run: `reports/runs/answers_2026-11-29.jsonl`. Confidence model: logistic, fitted 2026-11-29T17:47:24+00:00. Thresholds: evidence 0.6754, answer 0.7432.\n\n| Split | Answered | Faithfulness (N2) | Correctness | Required facts | Correct coverage | Escalation precision | Escalation recall | Abstention recall |\n|---|---|---|---|---|---|---|---|---|\n| **test** | 53/79 | **0.962** | 0.962 | 1.000 | 0.956 | 0.600 | 1.000 | 1.000 |\n| calibration | 49/76 | **1.000** | 0.980 | 1.000 | 0.930 | 0.577 | 1.000 | 1.000 |\n\nDecisions on the test split:\n\n| kind | answer | clarify | escalate | handoff | sent answers correct |\n|---|---|---|---|---|---|\n| answerable | 43 | 0 | 2 | 0 | 43/43 |\n| hard:cross_article | 2 | 0 | 3 | 0 | 2/2 |\n| hard:false_premise | 4 | 0 | 0 | 1 | 4/4 |\n| hard:near_miss | 3 | 0 | 2 | 0 | 1/3 |\n| hard:partial | 1 | 0 | 3 | 0 | 1/1 |\n| unanswerable | 0 | 0 | 15 | 0 | 0/0 |\n\nWrong or unfaithful answers sent on the test split: **2**.\n\nCalibration on the test split (56 scored answers, 54 correct): ECE **0.078**, Brier 0.092; uncalibrated baseline (top score × groundedness) ECE 0.108, Brier 0.100.\n\n![Reliability diagram](reliability_2026-11-29.png)\n\nLatency per stage (all questions, ms): rewrite p50 0 / p95 1646, retrieve p50 3322 / p95 11570, answer p50 2757 / p95 5336, grounding p50 1639 / p95 2571.\n\nHow the thresholds were chosen:\n\n- `answer_min_confidence`: lowest cost on the 50 calibration answers that pass the evidence gate, a wrong answer sent = 5 needless escalations: 1 of 2 wrong sent, 0 of 48 correct escalated; same choice for wrong_cost in [1, 2, 3, 5, 8, 10, 13]. The block-95%-of-wrong rule would give 0.9544 (escalates 13 correct answers)\n- `evidence_min_score`: largest value that keeps >= 98% of the 43 answerable calibration questions (stops 12/15 unanswerable ones before the LLM call)\n- `classifier_min_confidence`: best route accuracy (0.990) on the 101 calibration tickets over 0.30-0.95 (ties: lowest)\n\nAnswers judged wrong or unfaithful (test split, before the threshold):\n\n- `a150` 'If I cancel my PulseFit membership 14 days before my next billing date, will it ': The answer asserts a specific outcome for cancelling 14 days before billing, which the sources do not state since it depends on billing period lengths, and it omits how to cancel and the option to withdraw. unsupported: ['If you cancel 14 days before your next billing date, the cancellation will not take effect at the end of that upcoming billing period.', 'Your membership would run on through the following billing period.']\n- `a152` 'If I request account deletion right after my annual membership ends naturally, w': The answer asserts that 30 days applies regardless of how the membership ended, but the sources do not address memberships that ended naturally, and it omits the invoice restriction and the cancellation requirement. unsupported: ['The 30-day timeline is the one that applies regardless of whether the membership was cancelled or simply ended']\n\n",
+    "retrieval": "## Retrieval\n\nData set: `data/eval/retrieval.jsonl`: 231 queries, 224 answerable, 231 manually reviewed. Index: 261 chunks, embeddings `local:Snowflake/snowflake-arctic-embed-m-v1.5:512`. Document-level metrics.\n\n| Pipeline | Recall@1 | Recall@5 | Recall@10 | MRR | nDCG@10 | search p50 / p95 (ms) |\n|---|---|---|---|---|---|---|\n| 3. dense + headers, 512-d halfvec, HNSW | 0.924 | **0.987** | 0.996 | **0.948** | 0.946 | 13.0 / 17.1 |\n|    (sparse only, full-text) | 0.643 | **0.875** | 0.933 | **0.753** | 0.776 | 13.8 / 27.8 |\n| 4. hybrid (dense + sparse, RRF) | 0.839 | **0.987** | 0.991 | **0.897** | 0.901 | 12.2 / 21.4 |\n|    (dense + rerank, no sparse) | 0.933 | **0.996** | 0.996 | **0.959** | 0.958 | 453.8 / 2125.9 |\n| 5. hybrid + rerank (MiniLM-L6 cross-encoder) | 0.929 | **0.996** | 0.996 | **0.957** | 0.957 | 432.8 / 514.3 |\n| 5b. hybrid + rerank (bge-reranker-base) | 0.906 | **0.996** | 1.000 | **0.944** | 0.945 | 7934.9 / 17278.6 |\n| 6a. hybrid + query rewrite | 0.853 | **0.991** | 0.991 | **0.906** | 0.910 | 18.2 / 39.8 |\n| 6. hybrid + rerank (MiniLM) + query rewrite | 0.933 | **1.000** | 1.000 | **0.963** | 0.963 | 1252.9 / 1983.3 |\n\nSearch latency excludes the query embedding call (computed once, ~19 tokens per query); rows 1-2 are in-memory numpy searches, so their latency is not comparable with the database rows.\n\n### Recall@5 by query type\n\n| Pipeline | colloquial | followup | implicit | keyword | paraphrase | typo |\n|---|---|---|---|---|---|---|\n| dense | 1.00 | 0.96 | 1.00 | 1.00 | 0.98 | 0.98 |\n| sparse | 0.92 | 0.83 | 0.43 | 0.98 | 0.73 | 0.96 |\n| hybrid | 1.00 | 0.96 | 1.00 | 1.00 | 0.96 | 1.00 |\n| dense_rerank | 1.00 | 0.96 | 1.00 | 1.00 | 1.00 | 1.00 |\n| hybrid_rerank | 1.00 | 0.96 | 1.00 | 1.00 | 1.00 | 1.00 |\n| hybrid_rerank_bge | 1.00 | 0.96 | 1.00 | 1.00 | 1.00 | 1.00 |\n| hybrid_rewrite | 1.00 | 1.00 | 1.00 | 1.00 | 0.96 | 1.00 |\n| hybrid_rerank_rewrite | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |\n\n- `dense_rerank`: median top rerank score on answerable queries 0.976; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0138, 0.8673] (input for the evidence gate in M6).\n- `hybrid_rerank`: median top rerank score on answerable queries 0.976; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0138, 0.8673] (input for the evidence gate in M6).\n- `hybrid_rerank_bge`: median top rerank score on answerable queries 0.987; on unanswerable queries [0.0001, 0.0004, 0.0009, 0.0013, 0.0066, 0.0114, 0.0762] (input for the evidence gate in M6).\n- `hybrid_rerank_rewrite`: median top rerank score on answerable queries 0.982; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0138, 0.8673] (input for the evidence gate in M6).\n\n### Change against the previous report\n\n- `dense`: Recall@5 +0.004, MRR +0.010\n- `sparse`: Recall@5 +0.000, MRR +0.000\n- `hybrid`: Recall@5 +0.018, MRR +0.009\n- `dense_rerank`: Recall@5 +0.000, MRR +0.000\n- `hybrid_rerank`: Recall@5 +0.000, MRR +0.001\n- `hybrid_rerank_bge`: Recall@5 -0.004, MRR -0.001\n- `hybrid_rewrite`: Recall@5 +0.018, MRR +0.012\n- `hybrid_rerank_rewrite`: Recall@5 +0.004, MRR +0.003\n"
+  },
+  "answers": {
+    "suite": "answers",
+    "run": "reports/runs/answers_2026-11-29.jsonl",
+    "filters": {
+      "skip_languages": [
+        "pl"
+      ],
+      "kinds": null
+    },
+    "calibration": {
+      "method": "logistic",
+      "features": [
+        "top_score_logit",
+        "margin",
+        "groundedness",
+        "classifier_confidence"
+      ],
+      "mean": [
+        5.125101361104312,
+        0.10643324499519971,
+        0.9874999999999999,
+        0.8401923076923077
+      ],
+      "scale": [
+        2.3783775487717302,
+        0.17369182059266042,
+        0.050834384184178086,
+        0.08913020692774276
+      ],
+      "coef": [
+        1.0057678870662523,
+        0.0,
+        0.0,
+        0.2274533364301665
+      ],
+      "intercept": 3.3672174969383883,
+      "answer_min_confidence": 0.7432,
+      "evidence_min_score": 0.6754,
+      "classifier_min_confidence": 0.35,
+      "fitted_at": "2026-11-29T17:47:24+00:00",
+      "fitted_on": {
+        "answers_run": "reports/runs/answers_2026-11-29.jsonl",
+        "routing_run": "reports/runs/routing_2026-11-29.jsonl",
+        "split": "calibration",
+        "scored_answers": 52,
+        "correct_answers": 49,
+        "answerable_questions": 43,
+        "routing_tickets": 101,
+        "l2": 1.0,
+        "nonnegative": true,
+        "dropped_features": [
+          "margin",
+          "groundedness"
+        ],
+        "wrong_cost": 5.0,
+        "answer_threshold_curve": [
+          {
+            "threshold": 0.0,
+            "wrong_sent": 2,
+            "correct_escalated": 0,
+            "cost": 10.0
+          },
+          {
+            "threshold": 0.7432,
+            "wrong_sent": 1,
+            "correct_escalated": 0,
+            "cost": 5.0
+          },
+          {
+            "threshold": 0.8829,
+            "wrong_sent": 1,
+            "correct_escalated": 1,
+            "cost": 6.0
+          },
+          {
+            "threshold": 0.8849,
+            "wrong_sent": 1,
+            "correct_escalated": 2,
+            "cost": 7.0
+          },
+          {
+            "threshold": 0.8899,
+            "wrong_sent": 1,
+            "correct_escalated": 3,
+            "cost": 8.0
+          },
+          {
+            "threshold": 0.8992,
+            "wrong_sent": 1,
+            "correct_escalated": 4,
+            "cost": 9.0
+          },
+          {
+            "threshold": 0.917,
+            "wrong_sent": 1,
+            "correct_escalated": 5,
+            "cost": 10.0
+          },
+          {
+            "threshold": 0.9285,
+            "wrong_sent": 1,
+            "correct_escalated": 6,
+            "cost": 11.0
+          },
+          {
+            "threshold": 0.9309,
+            "wrong_sent": 1,
+            "correct_escalated": 7,
+            "cost": 12.0
+          },
+          {
+            "threshold": 0.9343,
+            "wrong_sent": 1,
+            "correct_escalated": 8,
+            "cost": 13.0
+          },
+          {
+            "threshold": 0.9364,
+            "wrong_sent": 1,
+            "correct_escalated": 9,
+            "cost": 14.0
+          },
+          {
+            "threshold": 0.9405,
+            "wrong_sent": 1,
+            "correct_escalated": 10,
+            "cost": 15.0
+          },
+          {
+            "threshold": 0.9461,
+            "wrong_sent": 1,
+            "correct_escalated": 11,
+            "cost": 16.0
+          },
+          {
+            "threshold": 0.9526,
+            "wrong_sent": 1,
+            "correct_escalated": 12,
+            "cost": 17.0
+          },
+          {
+            "threshold": 0.9538,
+            "wrong_sent": 1,
+            "correct_escalated": 13,
+            "cost": 18.0
+          },
+          {
+            "threshold": 0.9544,
+            "wrong_sent": 0,
+            "correct_escalated": 13,
+            "cost": 13.0
+          },
+          {
+            "threshold": 0.9551,
+            "wrong_sent": 0,
+            "correct_escalated": 14,
+            "cost": 14.0
+          },
+          {
+            "threshold": 0.9568,
+            "wrong_sent": 0,
+            "correct_escalated": 15,
+            "cost": 15.0
+          },
+          {
+            "threshold": 0.9575,
+            "wrong_sent": 0,
+            "correct_escalated": 16,
+            "cost": 16.0
+          },
+          {
+            "threshold": 0.9584,
+            "wrong_sent": 0,
+            "correct_escalated": 17,
+            "cost": 17.0
+          },
+          {
+            "threshold": 0.9593,
+            "wrong_sent": 0,
+            "correct_escalated": 18,
+            "cost": 18.0
+          },
+          {
+            "threshold": 0.9604,
+            "wrong_sent": 0,
+            "correct_escalated": 19,
+            "cost": 19.0
+          },
+          {
+            "threshold": 0.963,
+            "wrong_sent": 0,
+            "correct_escalated": 20,
+            "cost": 20.0
+          },
+          {
+            "threshold": 0.9662,
+            "wrong_sent": 0,
+            "correct_escalated": 21,
+            "cost": 21.0
+          },
+          {
+            "threshold": 0.9678,
+            "wrong_sent": 0,
+            "correct_escalated": 22,
+            "cost": 22.0
+          },
+          {
+            "threshold": 0.9695,
+            "wrong_sent": 0,
+            "correct_escalated": 23,
+            "cost": 23.0
+          },
+          {
+            "threshold": 0.9708,
+            "wrong_sent": 0,
+            "correct_escalated": 24,
+            "cost": 24.0
+          },
+          {
+            "threshold": 0.9721,
+            "wrong_sent": 0,
+            "correct_escalated": 25,
+            "cost": 25.0
+          },
+          {
+            "threshold": 0.9738,
+            "wrong_sent": 0,
+            "correct_escalated": 26,
+            "cost": 26.0
+          },
+          {
+            "threshold": 0.9762,
+            "wrong_sent": 0,
+            "correct_escalated": 28,
+            "cost": 28.0
+          },
+          {
+            "threshold": 0.9771,
+            "wrong_sent": 0,
+            "correct_escalated": 30,
+            "cost": 30.0
+          },
+          {
+            "threshold": 0.9772,
+            "wrong_sent": 0,
+            "correct_escalated": 30,
+            "cost": 30.0
+          },
+          {
+            "threshold": 0.9804,
+            "wrong_sent": 0,
+            "correct_escalated": 31,
+            "cost": 31.0
+          },
+          {
+            "threshold": 0.9812,
+            "wrong_sent": 0,
+            "correct_escalated": 32,
+            "cost": 32.0
+          },
+          {
+            "threshold": 0.9816,
+            "wrong_sent": 0,
+            "correct_escalated": 34,
+            "cost": 34.0
+          },
+          {
+            "threshold": 0.983,
+            "wrong_sent": 0,
+            "correct_escalated": 35,
+            "cost": 35.0
+          },
+          {
+            "threshold": 0.9839,
+            "wrong_sent": 0,
+            "correct_escalated": 36,
+            "cost": 36.0
+          },
+          {
+            "threshold": 0.9854,
+            "wrong_sent": 0,
+            "correct_escalated": 37,
+            "cost": 37.0
+          },
+          {
+            "threshold": 0.9883,
+            "wrong_sent": 0,
+            "correct_escalated": 39,
+            "cost": 39.0
+          },
+          {
+            "threshold": 0.9897,
+            "wrong_sent": 0,
+            "correct_escalated": 41,
+            "cost": 41.0
+          },
+          {
+            "threshold": 0.9902,
+            "wrong_sent": 0,
+            "correct_escalated": 42,
+            "cost": 42.0
+          },
+          {
+            "threshold": 0.9907,
+            "wrong_sent": 0,
+            "correct_escalated": 43,
+            "cost": 43.0
+          },
+          {
+            "threshold": 0.9921,
+            "wrong_sent": 0,
+            "correct_escalated": 45,
+            "cost": 45.0
+          },
+          {
+            "threshold": 0.9922,
+            "wrong_sent": 0,
+            "correct_escalated": 45,
+            "cost": 45.0
+          },
+          {
+            "threshold": 0.9927,
+            "wrong_sent": 0,
+            "correct_escalated": 47,
+            "cost": 47.0
+          },
+          {
+            "threshold": 0.9928,
+            "wrong_sent": 0,
+            "correct_escalated": 47,
+            "cost": 47.0
+          },
+          {
+            "threshold": 0.9939,
+            "wrong_sent": 0,
+            "correct_escalated": 48,
+            "cost": 48.0
+          }
+        ],
+        "models": {
+          "large": "claude-sonnet-5-5",
+          "small": "claude-haiku-5-5",
+          "reranker": "cross-encoder:cross-encoder/ms-marco-MiniLM-L6-v2",
+          "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512"
+        }
+      },
+      "rationale": {
+        "answer_min_confidence": "lowest cost on the 50 calibration answers that pass the evidence gate, a wrong answer sent = 5 needless escalations: 1 of 2 wrong sent, 0 of 48 correct escalated; same choice for wrong_cost in [1, 2, 3, 5, 8, 10, 13]. The block-95%-of-wrong rule would give 0.9544 (escalates 13 correct answers)",
+        "evidence_min_score": "largest value that keeps >= 98% of the 43 answerable calibration questions (stops 12/15 unanswerable ones before the LLM call)",
+        "classifier_min_confidence": "best route accuracy (0.990) on the 101 calibration tickets over 0.30-0.95 (ties: lowest)"
+      }
+    },
+    "test": {
+      "n": 79,
+      "actions": {
+        "answerable": {
+          "answer": 43,
+          "clarify": 0,
+          "escalate": 2,
+          "handoff": 0
+        },
+        "hard:cross_article": {
+          "answer": 2,
+          "clarify": 0,
+          "escalate": 3,
+          "handoff": 0
+        },
+        "hard:false_premise": {
+          "answer": 4,
+          "clarify": 0,
+          "escalate": 0,
+          "handoff": 1
+        },
+        "hard:near_miss": {
+          "answer": 3,
+          "clarify": 0,
+          "escalate": 2,
+          "handoff": 0
+        },
+        "hard:partial": {
+          "answer": 1,
+          "clarify": 0,
+          "escalate": 3,
+          "handoff": 0
+        },
+        "unanswerable": {
+          "answer": 0,
+          "clarify": 0,
+          "escalate": 15,
+          "handoff": 0
+        }
+      },
+      "sent_correct": {
+        "answerable": [
+          43,
+          43
+        ],
+        "hard:cross_article": [
+          2,
+          2
+        ],
+        "hard:false_premise": [
+          4,
+          4
+        ],
+        "hard:near_miss": [
+          3,
+          1
+        ],
+        "hard:partial": [
+          1,
+          1
+        ]
+      },
+      "answered": 53,
+      "wrong_sent": 2,
+      "faithfulness": 0.9622641509433962,
+      "correctness": 0.9622641509433962,
+      "required_facts_recall": 1.0,
+      "coverage_correct": 0.9555555555555556,
+      "escalation_precision": 0.6,
+      "escalation_recall": 1.0,
+      "abstention_recall": 1.0,
+      "calibration": {
+        "n": 56,
+        "positives": 54,
+        "ece": 0.07780357142857139,
+        "brier": 0.09205359321428572,
+        "bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 3,
+            "mean_confidence": 0.0,
+            "accuracy": 1.0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 7,
+            "mean_confidence": 0.8526714285714286,
+            "accuracy": 1.0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 46,
+            "mean_confidence": 0.9636021739130435,
+            "accuracy": 0.9565217391304348
+          }
+        ]
+      },
+      "wrong_answers": [
+        {
+          "id": "a150",
+          "question": "If I cancel my PulseFit membership 14 days before my next billing date, will it end after that next billing period or do I need to wait another full month?",
+          "answer": "If you cancel 14 days before your next billing date, the cancellation will not take effect at the end of that upcoming billing period. It takes effect at the end of the first billing period that ends at least 30 days after your request, so your membership would run on through the following billing period. Until then it stays active and you can use it as usual.",
+          "judge": {
+            "comment": "The answer asserts a specific outcome for cancelling 14 days before billing, which the sources do not state since it depends on billing period lengths, and it omits how to cancel and the option to withdraw.",
+            "correct": false,
+            "facts_present": [
+              false,
+              true,
+              true,
+              false
+            ],
+            "faithful": false,
+            "unsupported_claims": [
+              "If you cancel 14 days before your next billing date, the cancellation will not take effect at the end of that upcoming billing period.",
+              "Your membership would run on through the following billing period."
+            ]
+          }
+        },
+        {
+          "id": "a152",
+          "question": "If I request account deletion right after my annual membership ends naturally, will PulseFit still process it within 14 days, or does the 30-day timeline only apply to cancelled memberships?",
+          "answer": "The 30-day timeline is the one that applies, not 14 days. Source 1 says deletion requests are processed within 30 days, and it doesn't make that depend on whether the membership was cancelled or simply ended. Nothing in our information mentions a 14-day timeline. Please make sure no payments are outstanding before you request deletion in the app under Profile > Privacy > Delete account.",
+          "judge": {
+            "comment": "The answer asserts that 30 days applies regardless of how the membership ended, but the sources do not address memberships that ended naturally, and it omits the invoice restriction and the cancellation requirement.",
+            "correct": false,
+            "facts_present": [
+              true,
+              false,
+              false
+            ],
+            "faithful": false,
+            "unsupported_claims": [
+              "The 30-day timeline is the one that applies regardless of whether the membership was cancelled or simply ended"
+            ]
+          }
+        }
+      ],
+      "unanswerable_answered": []
+    },
+    "calibration_split": {
+      "n": 76,
+      "actions": {
+        "answerable": {
+          "answer": 40,
+          "clarify": 0,
+          "escalate": 3,
+          "handoff": 0
+        },
+        "hard:cross_article": {
+          "answer": 3,
+          "clarify": 0,
+          "escalate": 1,
+          "handoff": 1
+        },
+        "hard:false_premise": {
+          "answer": 3,
+          "clarify": 0,
+          "escalate": 1,
+          "handoff": 0
+        },
+        "hard:near_miss": {
+          "answer": 0,
+          "clarify": 0,
+          "escalate": 4,
+          "handoff": 0
+        },
+        "hard:partial": {
+          "answer": 3,
+          "clarify": 0,
+          "escalate": 2,
+          "handoff": 0
+        },
+        "unanswerable": {
+          "answer": 0,
+          "clarify": 0,
+          "escalate": 15,
+          "handoff": 0
+        }
+      },
+      "sent_correct": {
+        "answerable": [
+          40,
+          40
+        ],
+        "hard:cross_article": [
+          3,
+          2
+        ],
+        "hard:false_premise": [
+          3,
+          3
+        ],
+        "hard:partial": [
+          3,
+          3
+        ]
+      },
+      "answered": 49,
+      "wrong_sent": 1,
+      "faithfulness": 1.0,
+      "correctness": 0.9795918367346939,
+      "required_facts_recall": 1.0,
+      "coverage_correct": 0.9302325581395349,
+      "escalation_precision": 0.5769230769230769,
+      "escalation_recall": 1.0,
+      "abstention_recall": 1.0,
+      "calibration": {
+        "n": 52,
+        "positives": 49,
+        "ece": 0.04964423076923075,
+        "brier": 0.04944573903846154,
+        "bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 2,
+            "mean_confidence": 0.0,
+            "accuracy": 0.5
+          },
+          {
+            "lo": 0.7,
+            "hi": 0.8,
+            "count": 1,
+            "mean_confidence": 0.7431,
+            "accuracy": 0.0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 4,
+            "mean_confidence": 0.889125,
+            "accuracy": 1.0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 45,
+            "mean_confidence": 0.9690022222222222,
+            "accuracy": 0.9777777777777777
+          }
+        ]
+      },
+      "wrong_answers": [
+        {
+          "id": "a162",
+          "question": "I joined PulseFit at the club reception last week and tried to log in to the app today, but it says my e-mail isn’t recognised. I may have used my work e-mail when signing up. After trying a few different passwords, I also got locked out. What should I do, and can support send me my password?",
+          "answer": "Since you joined at the club desk, your account must be activated before your first login, so the app may not recognise your e-mail yet. Check the inbox of the e-mail you gave at reception (including junk/spam) for the activation e-mail, and try signing in with any address you may have used, such as your work e-mail. Activation links expire after 7 days, so if yours is no longer valid, request a new one via 'Activate account' on the login screen, then sign in with the same e-mail. I can't tell you from the sources whether support can send you a password or how the lockout works, so I'll pass that part on.",
+          "judge": {
+            "comment": "The answer omits the 5-attempt/30-minute lockout, the automatic unlock and password reset, and that support cannot see or send passwords, so it does not fully address the question.",
+            "correct": false,
+            "facts_present": [
+              true,
+              true,
+              true,
+              false,
+              false,
+              false
+            ],
+            "faithful": true,
+            "unsupported_claims": []
+          }
+        }
+      ],
+      "unanswerable_answered": []
+    },
+    "baseline_uncalibrated_test": {
+      "n": 56,
+      "positives": 54,
+      "ece": 0.10813214285714283,
+      "brier": 0.10023599107142857,
+      "bins": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "count": 3,
+          "mean_confidence": 0.0,
+          "accuracy": 1.0
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.5,
+          "count": 1,
+          "mean_confidence": 0.4905,
+          "accuracy": 1.0
+        },
+        {
+          "lo": 0.6,
+          "hi": 0.7,
+          "count": 1,
+          "mean_confidence": 0.6361,
+          "accuracy": 1.0
+        },
+        {
+          "lo": 0.7,
+          "hi": 0.8,
+          "count": 3,
+          "mean_confidence": 0.747,
+          "accuracy": 1.0
+        },
+        {
+          "lo": 0.8,
+          "hi": 0.9,
+          "count": 1,
+          "mean_confidence": 0.8988,
+          "accuracy": 1.0
+        },
+        {
+          "lo": 0.9,
+          "hi": 1.0,
+          "count": 47,
+          "mean_confidence": 0.9855702127659575,
+          "accuracy": 0.9574468085106383
+        }
+      ]
+    },
+    "latency_ms": {
+      "rewrite": {
+        "p50": 0.00200001522898674,
+        "p95": 1645.7042800146162,
+        "n": 155
+      },
+      "retrieve": {
+        "p50": 3321.924800053239,
+        "p95": 11569.786790013313,
+        "n": 155
+      },
+      "answer": {
+        "p50": 2757.478999905288,
+        "p95": 5336.470059968999,
+        "n": 155
+      },
+      "grounding": {
+        "p50": 1639.4317999947816,
+        "p95": 2571.3077900116327,
+        "n": 110
+      }
+    },
+    "errors": [],
+    "reliability_png": "reports/reliability_2026-11-29.png",
+    "generated_at": "2026-11-29T17:48:48+00:00",
+    "model_profile": "anthropic",
+    "models": {
+      "model_profile": "anthropic",
+      "model_small": "anthropic:claude-haiku-5-5",
+      "base_url_small": "https://claude.vocareum.com",
+      "model_large": "anthropic:claude-sonnet-5-5",
+      "base_url_large": "https://claude.vocareum.com",
+      "embedding_profile": "local",
+      "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512",
+      "reranker": "local:cross-encoder/ms-marco-MiniLM-L6-v2"
+    }
+  },
+  "retrieval": {
+    "suite": "retrieval",
+    "dataset": {
+      "file": "data/eval/retrieval.jsonl",
+      "queries": 231,
+      "answerable": 224,
+      "reviewed": 231
+    },
+    "config": {
+      "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512",
+      "chunks": 261
+    },
+    "rows": {
+      "dense": {
+        "label": "3. dense + headers, 512-d halfvec, HNSW",
+        "metrics": {
+          "recall@1": 0.9241071428571429,
+          "recall@5": 0.9866071428571429,
+          "recall@10": 0.9955357142857143,
+          "mrr": 0.9480335884353741,
+          "ndcg@10": 0.9462162866820804,
+          "n": 224.0,
+          "search_p50_ms": 12.96,
+          "search_p95_ms": 17.125
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 1.0,
+            "ndcg@10": 0.9957647412706355,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.7916666666666666,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 1.0,
+            "mrr": 0.854563492063492,
+            "ndcg@10": 0.8311224021026878,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.5714285714285714,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.7428571428571429,
+            "ndcg@10": 0.8069589020539224,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9811890362238618,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.8979591836734694,
+            "recall@5": 0.9795918367346939,
+            "recall@10": 1.0,
+            "mrr": 0.9275510204081633,
+            "ndcg@10": 0.9323384970835715,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.9375,
+            "recall@5": 0.9791666666666666,
+            "recall@10": 0.9791666666666666,
+            "mrr": 0.9520833333333334,
+            "ndcg@10": 0.9537173036481907,
+            "n": 48.0
+          }
+        }
+      },
+      "sparse": {
+        "label": "   (sparse only, full-text)",
+        "metrics": {
+          "recall@1": 0.6428571428571429,
+          "recall@5": 0.875,
+          "recall@10": 0.9330357142857143,
+          "mrr": 0.7527210884353741,
+          "ndcg@10": 0.7759741004107511,
+          "n": 224.0,
+          "search_p50_ms": 13.75,
+          "search_p95_ms": 27.755
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.7916666666666666,
+            "recall@5": 0.9166666666666666,
+            "recall@10": 1.0,
+            "mrr": 0.8645833333333334,
+            "ndcg@10": 0.890248892303052,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.5833333333333334,
+            "recall@5": 0.8333333333333334,
+            "recall@10": 0.875,
+            "mrr": 0.7027777777777778,
+            "ndcg@10": 0.7039346499318316,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.2857142857142857,
+            "recall@5": 0.42857142857142855,
+            "recall@10": 0.8571428571428571,
+            "mrr": 0.4251700680272109,
+            "ndcg@10": 0.5252396373029764,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.7916666666666666,
+            "recall@5": 0.9791666666666666,
+            "recall@10": 1.0,
+            "mrr": 0.8826388888888889,
+            "ndcg@10": 0.8848103123787765,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.3877551020408163,
+            "recall@5": 0.7346938775510204,
+            "recall@10": 0.7959183673469388,
+            "mrr": 0.539795918367347,
+            "ndcg@10": 0.5656862527554936,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.6875,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 0.9791666666666666,
+            "mrr": 0.8010416666666668,
+            "ndcg@10": 0.8401171088078437,
+            "n": 48.0
+          }
+        }
+      },
+      "hybrid": {
+        "label": "4. hybrid (dense + sparse, RRF)",
+        "metrics": {
+          "recall@1": 0.8392857142857143,
+          "recall@5": 0.9866071428571429,
+          "recall@10": 0.9910714285714286,
+          "mrr": 0.8973958333333334,
+          "ndcg@10": 0.9011449522250594,
+          "n": 224.0,
+          "search_p50_ms": 12.17,
+          "search_p95_ms": 21.415
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.9375,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.96875,
+            "ndcg@10": 0.9704441279511425,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.75,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 1.0,
+            "mrr": 0.8333333333333334,
+            "ndcg@10": 0.8248908917664801,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.2857142857142857,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.5714285714285714,
+            "ndcg@10": 0.6802656438775594,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9861111111111112,
+            "ndcg@10": 0.9729409798370563,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.673469387755102,
+            "recall@5": 0.9591836734693877,
+            "recall@10": 0.9591836734693877,
+            "mrr": 0.7785714285714286,
+            "ndcg@10": 0.7920390663526258,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.8958333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9381944444444444,
+            "ndcg@10": 0.941767270078389,
+            "n": 48.0
+          }
+        }
+      },
+      "dense_rerank": {
+        "label": "   (dense + rerank, no sparse)",
+        "metrics": {
+          "recall@1": 0.9330357142857143,
+          "recall@5": 0.9955357142857143,
+          "recall@10": 0.9955357142857143,
+          "mrr": 0.9594494047619048,
+          "ndcg@10": 0.9575465699443314,
+          "n": 224.0,
+          "search_p50_ms": 453.84,
+          "search_p95_ms": 2125.86
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9880757778033743,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.875,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 0.9583333333333334,
+            "mrr": 0.8993055555555555,
+            "ndcg@10": 0.8846586981029286,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.5714285714285714,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.7857142857142857,
+            "ndcg@10": 0.8418270372449104,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9766455725884882,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.8979591836734694,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9387755102040817,
+            "ndcg@10": 0.9391732793895604,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.9583333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9756944444444445,
+            "ndcg@10": 0.9799941279884936,
+            "n": 48.0
+          }
+        },
+        "top_score_answerable_p50": 0.9761146306991577,
+        "top_score_unanswerable": [
+          0.0,
+          0.0,
+          0.0001,
+          0.0001,
+          0.0001,
+          0.0138,
+          0.8673
+        ]
+      },
+      "hybrid_rerank": {
+        "label": "5. hybrid + rerank (MiniLM-L6 cross-encoder)",
+        "metrics": {
+          "recall@1": 0.9285714285714286,
+          "recall@5": 0.9955357142857143,
+          "recall@10": 0.9955357142857143,
+          "mrr": 0.9572172619047619,
+          "ndcg@10": 0.9567040414003658,
+          "n": 224.0,
+          "search_p50_ms": 432.84,
+          "search_p95_ms": 514.345
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9880757778033743,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.875,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 0.9583333333333334,
+            "mrr": 0.8993055555555555,
+            "ndcg@10": 0.8850103713451193,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.42857142857142855,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.7142857142857143,
+            "ndcg@10": 0.7891027163265472,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9766455725884882,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.8979591836734694,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9387755102040817,
+            "ndcg@10": 0.9415559661513417,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.9583333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9756944444444445,
+            "ndcg@10": 0.9811431288935023,
+            "n": 48.0
+          }
+        },
+        "top_score_answerable_p50": 0.9761146306991577,
+        "top_score_unanswerable": [
+          0.0,
+          0.0,
+          0.0001,
+          0.0001,
+          0.0001,
+          0.0138,
+          0.8673
+        ]
+      },
+      "hybrid_rerank_bge": {
+        "label": "5b. hybrid + rerank (bge-reranker-base)",
+        "metrics": {
+          "recall@1": 0.90625,
+          "recall@5": 0.9955357142857143,
+          "recall@10": 1.0,
+          "mrr": 0.9441220238095237,
+          "ndcg@10": 0.9447042934592987,
+          "n": 224.0,
+          "search_p50_ms": 7934.91,
+          "search_p95_ms": 17278.550000000003
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 1.0,
+            "ndcg@10": 0.9957647412706355,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.8333333333333334,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 1.0,
+            "mrr": 0.8958333333333334,
+            "ndcg@10": 0.8882507132827898,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.42857142857142855,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.6285714285714287,
+            "ndcg@10": 0.7193664459445712,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9861111111111112,
+            "ndcg@10": 0.9705034433495457,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.8571428571428571,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9200680272108844,
+            "ndcg@10": 0.9208904266840959,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.8958333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9409722222222222,
+            "ndcg@10": 0.953243244274887,
+            "n": 48.0
+          }
+        },
+        "top_score_answerable_p50": 0.9866369366645813,
+        "top_score_unanswerable": [
+          0.0001,
+          0.0004,
+          0.0009,
+          0.0013,
+          0.0066,
+          0.0114,
+          0.0762
+        ]
+      },
+      "hybrid_rewrite": {
+        "label": "6a. hybrid + query rewrite",
+        "metrics": {
+          "recall@1": 0.8526785714285714,
+          "recall@5": 0.9910714285714286,
+          "recall@10": 0.9910714285714286,
+          "mrr": 0.9064732142857144,
+          "ndcg@10": 0.9095148545918527,
+          "n": 224.0,
+          "search_p50_ms": 18.22,
+          "search_p95_ms": 39.785
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.9375,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.96875,
+            "ndcg@10": 0.9704441279511425,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.875,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9180555555555556,
+            "ndcg@10": 0.9030099805232163,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.2857142857142857,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.5714285714285714,
+            "ndcg@10": 0.6802656438775594,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9861111111111112,
+            "ndcg@10": 0.9729409798370563,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.673469387755102,
+            "recall@5": 0.9591836734693877,
+            "recall@10": 0.9591836734693877,
+            "mrr": 0.7785714285714286,
+            "ndcg@10": 0.7920390663526258,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.8958333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9381944444444444,
+            "ndcg@10": 0.941767270078389,
+            "n": 48.0
+          }
+        }
+      },
+      "hybrid_rerank_rewrite": {
+        "label": "6. hybrid + rerank (MiniLM) + query rewrite",
+        "metrics": {
+          "recall@1": 0.9330357142857143,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 0.962797619047619,
+          "ndcg@10": 0.9626782501890611,
+          "n": 224.0,
+          "search_p50_ms": 1252.9,
+          "search_p95_ms": 1983.2849999999999
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9880757778033743,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.9166666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9513888888888888,
+            "ndcg@10": 0.9407696533729415,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.42857142857142855,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.7142857142857143,
+            "ndcg@10": 0.7891027163265472,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9766455725884882,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.8979591836734694,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9387755102040817,
+            "ndcg@10": 0.9415559661513417,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.9583333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9756944444444445,
+            "ndcg@10": 0.9811431288935023,
+            "n": 48.0
+          }
+        },
+        "top_score_answerable_p50": 0.9821806252002716,
+        "top_score_unanswerable": [
+          0.0,
+          0.0,
+          0.0001,
+          0.0001,
+          0.0001,
+          0.0138,
+          0.8673
+        ]
+      }
+    },
+    "costs": {
+      "query_tokens_avg": 18.696969696969695,
+      "embed_calls_per_query": 1,
+      "rewrite_calls_per_followup": 1,
+      "rewrite_p50_ms": 4086.1996000166982,
+      "query_embed_batch_ms_total": 32134.265600005165
+    },
+    "misses": {
+      "dense": [
+        "r011",
+        "r065",
+        "r205"
+      ],
+      "sparse": [
+        "r009",
+        "r013",
+        "r029",
+        "r043",
+        "r045",
+        "r049",
+        "r061",
+        "r070",
+        "r078",
+        "r081",
+        "r093",
+        "r105",
+        "r106",
+        "r117",
+        "r118",
+        "r127",
+        "r133",
+        "r177",
+        "r188",
+        "r202",
+        "r205",
+        "r211",
+        "r213",
+        "r220",
+        "r224",
+        "r225",
+        "r226",
+        "r230"
+      ],
+      "hybrid": [
+        "r013",
+        "r029",
+        "r211"
+      ],
+      "dense_rerank": [
+        "r202"
+      ],
+      "hybrid_rerank": [
+        "r202"
+      ],
+      "hybrid_rerank_bge": [
+        "r202"
+      ],
+      "hybrid_rewrite": [
+        "r013",
+        "r029"
+      ],
+      "hybrid_rerank_rewrite": []
+    },
+    "generated_at": "2026-11-29T16:52:57+00:00",
+    "model_profile": "anthropic"
+  }
+}

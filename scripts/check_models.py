@@ -47,12 +47,13 @@ async def check_chat(tier: Tier, settings: Settings) -> bool:
             break
         except Exception as exc:
             print(f"  [warn] structured output ({method}) unsupported: {str(exc)[:120]}")
-    # The account agent forces a tool call on every step (tool_choice="any").
+    # The account agent asks for a tool call on every step (tool_choice="any"; the factory turns
+    # it into "auto" for models that reject a forced choice, e.g. Claude 5.x).
     try:
         tooled = model.bind_tools([Ping], tool_choice="any")
-        msg = await tooled.ainvoke("Call Ping with ok=true and word='pong'.")
+        msg = await tooled.ainvoke("Call the Ping tool with ok=true and word='pong'.")
         assert getattr(msg, "tool_calls", None), "no tool call returned"
-        print("  [ok]   tool calling (tool_choice=any)")
+        print("  [ok]   tool calling")
     except Exception as exc:
         print(f"  [FAIL] tool calling {type(exc).__name__}: {str(exc)[:200]}")
         print(
