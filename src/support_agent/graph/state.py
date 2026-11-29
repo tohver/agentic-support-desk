@@ -75,8 +75,9 @@ class TicketClassification(BaseModel):
         "complex = several issues, a dispute or legal threat"
     )
     requires_account_action: bool = Field(
-        description="true if solving it needs THIS customer's own data or a change to their "
-        "account (bookings, membership, payments, refunds); false for general how-to questions"
+        description="true if solving it needs THIS customer's own data, a change to their "
+        "account (bookings, membership, payments, refunds) or live booking data (timetable "
+        "search, free spots); false for general how-to questions"
     )
     human_requested: bool = Field(description="the customer explicitly asks for a human")
     customer_preferences: list[str] = Field(

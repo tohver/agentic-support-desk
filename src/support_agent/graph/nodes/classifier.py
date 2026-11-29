@@ -40,9 +40,11 @@ Issue types:
 - support: how to reach support, complaints about support
 - other: unrelated to PulseFit
 
-requires_account_action is true only when THIS customer's own data must be read or changed
-("cancel my Tuesday yoga", "how many classes do I have left", "freeze my membership"). General
-questions ("how does freezing work?") are false.
+requires_account_action is true when THIS customer's own data must be read or changed
+("cancel my Tuesday yoga", "how many classes do I have left", "freeze my membership"), and when
+the answer needs live data that only the booking system has: searching the class timetable, free
+spots, what the customer can book ("find me a yoga class this week", "any spin tomorrow?").
+General questions ("how does freezing work?", "what is Reformer Pilates?") are false.
 
 human_requested is true only if the customer explicitly asks for a person (a human, an agent,
 staff, someone to call them). Asking for help ("can you help?") is not a human request.
