@@ -11,9 +11,12 @@ LangChain-supported provider works if its integration package and key are instal
 
 from __future__ import annotations
 
+import functools
 import json
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from langchain_core.embeddings import Embeddings
@@ -79,7 +82,7 @@ def _endpoint(provider: str, settings: Settings) -> tuple[str | None, str | None
         return (key.get_secret_value() if key else None, settings.openai_base_url)
     if provider == ModelProfile.ANTHROPIC:
         key = settings.anthropic_api_key
-        return (key.get_secret_value() if key else None, None)
+        return (key.get_secret_value() if key else None, settings.anthropic_base_url)
     return (None, None)
 
 
@@ -100,6 +103,64 @@ def resolve_model(tier: Tier, settings: Settings | None = None) -> ModelSpec:
 
 def _is_openai_reasoning_model(model: str) -> bool:
     return model.startswith(("gpt-5", "o1", "o3", "o4"))
+
+
+# Claude 5.x models reject non-default sampling parameters (temperature etc.) with a 400.
+_CLAUDE_5 = re.compile(r"^claude-[a-z]+-5(?:-|$)")
+
+ClaudeEffort = Literal["low", "medium", "high", "xhigh", "max"]
+
+
+def _claude_effort(effort: str | None) -> ClaudeEffort | None:
+    """Map the shared effort setting to Claude's levels ("none"/"minimal" -> "low")."""
+    if not effort:
+        return None
+    if effort in ("none", "minimal"):
+        return "low"
+    if effort in ("low", "medium", "high", "xhigh", "max"):
+        return effort  # type: ignore[return-value]
+    raise ModelConfigError(f"unknown reasoning effort {effort!r}")
+
+
+@functools.cache
+def _chat_anthropic_class() -> type[BaseChatModel]:
+    from langchain_anthropic import ChatAnthropic
+
+    class StructuredChatAnthropic(ChatAnthropic):
+        """ChatAnthropic adapted to Claude 5.x: no forced tool calls.
+
+        LangChain's structured output forces a tool call, which Claude 5.5 models reject (forced
+        `tool_choice` returns a 400) and which conflicts with adaptive thinking. The JSON-schema
+        method uses constrained decoding instead, so the output always matches the schema.
+        `bind_tools` downgrades a forced choice to "auto" for the same reason.
+        """
+
+        def with_structured_output(
+            self,
+            schema: dict[str, Any] | type,
+            *,
+            include_raw: bool = False,
+            method: Literal["function_calling", "json_schema"] = "json_schema",
+            **kwargs: Any,
+        ) -> Runnable[Any, Any]:
+            return super().with_structured_output(
+                schema, include_raw=include_raw, method=method, **kwargs
+            )
+
+        def bind_tools(
+            self,
+            tools: Sequence[Any],
+            *,
+            tool_choice: dict[str, str] | str | None = None,
+            **kwargs: Any,
+        ) -> Runnable[Any, Any]:
+            # Claude 5.x rejects a forced tool choice ("any" or a named tool) with a 400, and it
+            # conflicts with thinking: fall back to "auto"; callers must handle a text reply.
+            if _CLAUDE_5.match(self.model) and tool_choice not in (None, "auto", "none"):
+                tool_choice = "auto"
+            return super().bind_tools(tools, tool_choice=tool_choice, **kwargs)
+
+    return StructuredChatAnthropic
 
 
 def chat_model(
@@ -146,9 +207,7 @@ def chat_model(
         return ChatOpenAI(**params, **kwargs)
 
     if spec.provider == ModelProfile.ANTHROPIC:
-        from langchain_anthropic import ChatAnthropic
-
-        api_key, _ = _endpoint(spec.provider, settings)
+        api_key, base_url = _endpoint(spec.provider, settings)
         if not api_key:
             raise ModelConfigError("ANTHROPIC_API_KEY is not set")
         anthropic_params: dict[str, Any] = {
@@ -157,9 +216,17 @@ def chat_model(
             "max_tokens": 4096,
             **common,
         }
-        if temperature is not None:
+        if base_url:
+            anthropic_params["base_url"] = base_url
+        large = tier is Tier.LARGE
+        claude_effort = _claude_effort(
+            settings.reasoning_effort_large if large else settings.reasoning_effort_small
+        )
+        if claude_effort:
+            anthropic_params["reasoning_effort"] = claude_effort
+        if temperature is not None and not _CLAUDE_5.match(spec.model):
             anthropic_params["temperature"] = temperature
-        return ChatAnthropic(**anthropic_params, **kwargs)
+        return _chat_anthropic_class()(**anthropic_params, **kwargs)
 
     # Any other LangChain provider ("google_genai:...", "mistralai:...", ...): its integration
     # package reads its own key variable.
