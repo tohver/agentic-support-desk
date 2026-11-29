@@ -1,0 +1,343 @@
+{
+  "method": "logistic",
+  "features": [
+    "top_score_logit",
+    "margin",
+    "groundedness",
+    "classifier_confidence"
+  ],
+  "mean": [
+    5.125101361104312,
+    0.10643324499519971,
+    0.9874999999999999,
+    0.8401923076923077
+  ],
+  "scale": [
+    2.3783775487717302,
+    0.17369182059266042,
+    0.050834384184178086,
+    0.08913020692774276
+  ],
+  "coef": [
+    1.0057678870662523,
+    0.0,
+    0.0,
+    0.2274533364301665
+  ],
+  "intercept": 3.3672174969383883,
+  "answer_min_confidence": 0.7432,
+  "evidence_min_score": 0.6754,
+  "classifier_min_confidence": 0.35,
+  "fitted_at": "2026-11-29T17:47:24+00:00",
+  "fitted_on": {
+    "answers_run": "reports/runs/answers_2026-11-29.jsonl",
+    "routing_run": "reports/runs/routing_2026-11-29.jsonl",
+    "split": "calibration",
+    "scored_answers": 52,
+    "correct_answers": 49,
+    "answerable_questions": 43,
+    "routing_tickets": 101,
+    "l2": 1.0,
+    "nonnegative": true,
+    "dropped_features": [
+      "margin",
+      "groundedness"
+    ],
+    "wrong_cost": 5.0,
+    "answer_threshold_curve": [
+      {
+        "threshold": 0.0,
+        "wrong_sent": 2,
+        "correct_escalated": 0,
+        "cost": 10.0
+      },
+      {
+        "threshold": 0.7432,
+        "wrong_sent": 1,
+        "correct_escalated": 0,
+        "cost": 5.0
+      },
+      {
+        "threshold": 0.8829,
+        "wrong_sent": 1,
+        "correct_escalated": 1,
+        "cost": 6.0
+      },
+      {
+        "threshold": 0.8849,
+        "wrong_sent": 1,
+        "correct_escalated": 2,
+        "cost": 7.0
+      },
+      {
+        "threshold": 0.8899,
+        "wrong_sent": 1,
+        "correct_escalated": 3,
+        "cost": 8.0
+      },
+      {
+        "threshold": 0.8992,
+        "wrong_sent": 1,
+        "correct_escalated": 4,
+        "cost": 9.0
+      },
+      {
+        "threshold": 0.917,
+        "wrong_sent": 1,
+        "correct_escalated": 5,
+        "cost": 10.0
+      },
+      {
+        "threshold": 0.9285,
+        "wrong_sent": 1,
+        "correct_escalated": 6,
+        "cost": 11.0
+      },
+      {
+        "threshold": 0.9309,
+        "wrong_sent": 1,
+        "correct_escalated": 7,
+        "cost": 12.0
+      },
+      {
+        "threshold": 0.9343,
+        "wrong_sent": 1,
+        "correct_escalated": 8,
+        "cost": 13.0
+      },
+      {
+        "threshold": 0.9364,
+        "wrong_sent": 1,
+        "correct_escalated": 9,
+        "cost": 14.0
+      },
+      {
+        "threshold": 0.9405,
+        "wrong_sent": 1,
+        "correct_escalated": 10,
+        "cost": 15.0
+      },
+      {
+        "threshold": 0.9461,
+        "wrong_sent": 1,
+        "correct_escalated": 11,
+        "cost": 16.0
+      },
+      {
+        "threshold": 0.9526,
+        "wrong_sent": 1,
+        "correct_escalated": 12,
+        "cost": 17.0
+      },
+      {
+        "threshold": 0.9538,
+        "wrong_sent": 1,
+        "correct_escalated": 13,
+        "cost": 18.0
+      },
+      {
+        "threshold": 0.9544,
+        "wrong_sent": 0,
+        "correct_escalated": 13,
+        "cost": 13.0
+      },
+      {
+        "threshold": 0.9551,
+        "wrong_sent": 0,
+        "correct_escalated": 14,
+        "cost": 14.0
+      },
+      {
+        "threshold": 0.9568,
+        "wrong_sent": 0,
+        "correct_escalated": 15,
+        "cost": 15.0
+      },
+      {
+        "threshold": 0.9575,
+        "wrong_sent": 0,
+        "correct_escalated": 16,
+        "cost": 16.0
+      },
+      {
+        "threshold": 0.9584,
+        "wrong_sent": 0,
+        "correct_escalated": 17,
+        "cost": 17.0
+      },
+      {
+        "threshold": 0.9593,
+        "wrong_sent": 0,
+        "correct_escalated": 18,
+        "cost": 18.0
+      },
+      {
+        "threshold": 0.9604,
+        "wrong_sent": 0,
+        "correct_escalated": 19,
+        "cost": 19.0
+      },
+      {
+        "threshold": 0.963,
+        "wrong_sent": 0,
+        "correct_escalated": 20,
+        "cost": 20.0
+      },
+      {
+        "threshold": 0.9662,
+        "wrong_sent": 0,
+        "correct_escalated": 21,
+        "cost": 21.0
+      },
+      {
+        "threshold": 0.9678,
+        "wrong_sent": 0,
+        "correct_escalated": 22,
+        "cost": 22.0
+      },
+      {
+        "threshold": 0.9695,
+        "wrong_sent": 0,
+        "correct_escalated": 23,
+        "cost": 23.0
+      },
+      {
+        "threshold": 0.9708,
+        "wrong_sent": 0,
+        "correct_escalated": 24,
+        "cost": 24.0
+      },
+      {
+        "threshold": 0.9721,
+        "wrong_sent": 0,
+        "correct_escalated": 25,
+        "cost": 25.0
+      },
+      {
+        "threshold": 0.9738,
+        "wrong_sent": 0,
+        "correct_escalated": 26,
+        "cost": 26.0
+      },
+      {
+        "threshold": 0.9762,
+        "wrong_sent": 0,
+        "correct_escalated": 28,
+        "cost": 28.0
+      },
+      {
+        "threshold": 0.9771,
+        "wrong_sent": 0,
+        "correct_escalated": 30,
+        "cost": 30.0
+      },
+      {
+        "threshold": 0.9772,
+        "wrong_sent": 0,
+        "correct_escalated": 30,
+        "cost": 30.0
+      },
+      {
+        "threshold": 0.9804,
+        "wrong_sent": 0,
+        "correct_escalated": 31,
+        "cost": 31.0
+      },
+      {
+        "threshold": 0.9812,
+        "wrong_sent": 0,
+        "correct_escalated": 32,
+        "cost": 32.0
+      },
+      {
+        "threshold": 0.9816,
+        "wrong_sent": 0,
+        "correct_escalated": 34,
+        "cost": 34.0
+      },
+      {
+        "threshold": 0.983,
+        "wrong_sent": 0,
+        "correct_escalated": 35,
+        "cost": 35.0
+      },
+      {
+        "threshold": 0.9839,
+        "wrong_sent": 0,
+        "correct_escalated": 36,
+        "cost": 36.0
+      },
+      {
+        "threshold": 0.9854,
+        "wrong_sent": 0,
+        "correct_escalated": 37,
+        "cost": 37.0
+      },
+      {
+        "threshold": 0.9883,
+        "wrong_sent": 0,
+        "correct_escalated": 39,
+        "cost": 39.0
+      },
+      {
+        "threshold": 0.9897,
+        "wrong_sent": 0,
+        "correct_escalated": 41,
+        "cost": 41.0
+      },
+      {
+        "threshold": 0.9902,
+        "wrong_sent": 0,
+        "correct_escalated": 42,
+        "cost": 42.0
+      },
+      {
+        "threshold": 0.9907,
+        "wrong_sent": 0,
+        "correct_escalated": 43,
+        "cost": 43.0
+      },
+      {
+        "threshold": 0.9921,
+        "wrong_sent": 0,
+        "correct_escalated": 45,
+        "cost": 45.0
+      },
+      {
+        "threshold": 0.9922,
+        "wrong_sent": 0,
+        "correct_escalated": 45,
+        "cost": 45.0
+      },
+      {
+        "threshold": 0.9927,
+        "wrong_sent": 0,
+        "correct_escalated": 47,
+        "cost": 47.0
+      },
+      {
+        "threshold": 0.9928,
+        "wrong_sent": 0,
+        "correct_escalated": 47,
+        "cost": 47.0
+      },
+      {
+        "threshold": 0.9939,
+        "wrong_sent": 0,
+        "correct_escalated": 48,
+        "cost": 48.0
+      }
+    ],
+    "models": {
+      "large": "claude-sonnet-5-5",
+      "small": "claude-haiku-5-5",
+      "reranker": "cross-encoder:cross-encoder/ms-marco-MiniLM-L6-v2",
+      "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512"
+    }
+  },
+  "rationale": {
+    "answer_min_confidence": "lowest cost on the 50 calibration answers that pass the evidence gate, a wrong answer sent = 5 needless escalations: 1 of 2 wrong sent, 0 of 48 correct escalated; same choice for wrong_cost in [1, 2, 3, 5, 8, 10, 13]. The block-95%-of-wrong rule would give 0.9544 (escalates 13 correct answers)",
+    "evidence_min_score": "largest value that keeps >= 98% of the 43 answerable calibration questions (stops 12/15 unanswerable ones before the LLM call)",
+    "classifier_min_confidence": "best route accuracy (0.990) on the 101 calibration tickets over 0.30-0.95 (ties: lowest)"
+  }
+}

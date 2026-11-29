@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -154,6 +156,49 @@ async def test_knowledge_escalations(
     assert reason in result.escalation.reason
 
 
+async def test_unsupported_answer_is_not_sent(
+    graph: SupportGraph, brain: Brain, ticket: TicketFactory
+) -> None:
+    brain.answers.append(answer(answer="Freezing is free. You can freeze for 6 months."))
+    brain.unsupported_sentences = {1, 2}
+    result = await send_message(graph, ticket(), "How long can I freeze my membership?")
+    assert brain.called("GroundingCheck") == 1
+    assert result.outcome == Outcome.ESCALATED
+    assert result.escalation is not None
+    assert "low confidence" in result.escalation.reason
+
+
+async def test_calibrated_threshold_decides(
+    deps: GraphDeps, brain: Brain, ticket: TicketFactory
+) -> None:
+    strict = deps.calibration.model_copy(update={"answer_min_confidence": 0.95})
+    graph = build_graph(dataclasses.replace(deps, calibration=strict), InMemorySaver())
+    result = await send_message(graph, ticket(), "How long can I freeze my membership?")
+    assert result.outcome == Outcome.ESCALATED  # 0.92 x groundedness 1.0 < 0.95
+    assert result.confidence == pytest.approx(0.92)
+
+
+async def test_other_language_is_translated_for_retrieval(
+    graph: SupportGraph, brain: Brain, knowledge: StubKnowledge, ticket: TicketFactory
+) -> None:
+    brain.rewrite = lambda q: "How can I pause my membership and what does it cost?"
+    await send_message(
+        graph, ticket(), "Wie kann ich meine Mitgliedschaft pausieren und was kostet das?"
+    )
+    assert knowledge.queries[-1] == "How can I pause my membership and what does it cost?"
+    prompt = next(
+        str(msgs[-1].content) for name, msgs in brain.calls if name == "StandaloneQuestion"
+    )
+    assert "in English" in prompt
+
+
+async def test_english_question_needs_no_rewrite(
+    graph: SupportGraph, brain: Brain, ticket: TicketFactory
+) -> None:
+    await send_message(graph, ticket(), "How long can I freeze my membership?")
+    assert brain.called("StandaloneQuestion") == 0
+
+
 async def test_follow_up_is_rewritten(
     graph: SupportGraph, brain: Brain, knowledge: StubKnowledge, ticket: TicketFactory
 ) -> None:
@@ -246,6 +291,29 @@ async def test_account_agent_reads_with_bound_tools(
     results = [str(msg.content) for msg in last_prompt if msg.type == "tool"]
     assert results
     assert '"ok": true' in results[0]
+
+
+async def test_text_reply_gets_one_reminder_then_tool(
+    graph: SupportGraph, brain: Brain, ticket: TicketFactory
+) -> None:
+    # models without forced tool choice (Claude 5.x) may answer with text: one reminder, no parsing
+    brain.classification = classification(**ACCOUNT_ACTION)
+    brain.agent_steps.extend([[], [reply("You have 2 classes booked.")]])
+    result = await send_message(graph, ticket(ANNA), "Which classes have I booked?")
+    assert result.outcome == Outcome.RESOLVED
+    assert result.reply == "You have 2 classes booked."
+    _, retry_prompt = brain.calls[-1]
+    assert "did not call a tool" in str(retry_prompt[-1].content)
+
+
+async def test_text_reply_twice_escalates(
+    graph: SupportGraph, brain: Brain, ticket: TicketFactory
+) -> None:
+    brain.classification = classification(**ACCOUNT_ACTION)
+    brain.agent_steps.extend([[], []])
+    result = await send_message(graph, ticket(ANNA), "Which classes have I booked?")
+    assert result.handled_by == Route.ESCALATION
+    assert brain.called("agent") == 2
 
 
 async def test_destructive_tool_waits_for_confirmation(

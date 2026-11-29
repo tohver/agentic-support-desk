@@ -3,11 +3,18 @@
 Usage:
     uv run python scripts/eval.py --suite retrieval
     uv run python scripts/eval.py --suite retrieval --rows dense,hybrid,hybrid_rerank
+    uv run python scripts/eval.py --suite routing            # classifier + routing rules
+    uv run python scripts/eval.py --suite answers            # knowledge answers + calibration
+    uv run python scripts/eval.py --suite answers --reuse    # re-score the last run, no API calls
 
 Retrieval suite: ablation over the pipeline stages on data/eval/retrieval.jsonl.
 Rows 'dense_raw_1536' and 'dense_hdr_1536' are exact in-memory searches over 1536-d float vectors
 (the index stores 512-d halfvec); every other row runs against PostgreSQL.
 Metrics are document-level: a ranked list of unique articles is compared with the labels.
+
+Routing and answers suites record one run (reports/runs/<suite>_<date>.jsonl, committed), which
+`scripts/calibrate.py` fits on (calibration split). Reported metrics use the test split and the
+thresholds in config/calibration.json.
 """
 
 from __future__ import annotations
@@ -39,8 +46,9 @@ from support_agent.evaluation.metrics import (
     recall_at_k,
     reciprocal_rank,
 )
-from support_agent.llm import chat_model, embedding_identity, embeddings, resilient
+from support_agent.llm import chat_model, describe, embedding_identity, embeddings, resilient
 from support_agent.rag.chunking import count_tokens
+from support_agent.rag.embeddings import LocalEmbeddings
 from support_agent.rag.query import StandaloneQuestion, standalone_question
 from support_agent.rag.rerank import CrossEncoderReranker, NoopReranker, Reranker
 from support_agent.rag.retrieval import RetrievalConfig, Retriever
@@ -107,13 +115,16 @@ def unique_slugs(slugs: list[str]) -> list[str]:
 
 async def cached_embed(texts: list[str], dims: int, tag: str) -> np.ndarray:
     settings = get_settings().model_copy(update={"embedding_dimensions": dims})
-    key = hashlib.sha256(json.dumps([settings.embedding_model, dims, texts]).encode()).hexdigest()[
-        :16
-    ]
+    identity = embedding_identity(settings)  # model + dims: a new model never reads old vectors
+    key = hashlib.sha256(json.dumps([identity, texts]).encode()).hexdigest()[:16]
     path = CACHE / f"{tag}_{dims}_{key}.npy"
     if path.exists():
         return np.load(path)
-    vectors = await embeddings(settings).aembed_documents(texts)
+    emb = embeddings(settings)
+    if tag.startswith("queries") and isinstance(emb, LocalEmbeddings):
+        vectors = [emb.embed_query(t) for t in texts]  # the model's query prompt, as in production
+    else:
+        vectors = await emb.aembed_documents(texts)
     arr = np.asarray(vectors, dtype=np.float32)
     arr /= np.linalg.norm(arr, axis=1, keepdims=True)
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -339,13 +350,384 @@ def previous_report(suite: str, today: str) -> dict[str, Any] | None:
     return None
 
 
-async def main(suite: str, rows: list[str]) -> int:
+# --------------------------------------------------------------------- routing and answers
+
+
+RUNS = REPORTS / "runs"
+
+
+def latest_run(suite: str) -> Path:
+    # dated runs only (resumable partial files hold a subset and are named after the models)
+    runs = sorted(r for r in RUNS.glob(f"{suite}_20*.jsonl") if ".partial" not in r.name)
+    if not runs:
+        raise SystemExit(f"no recorded {suite} run in {RUNS}; run without --reuse first")
+    return runs[-1]
+
+
+def save_run(suite: str, today: str, rows: list[dict[str, Any]]) -> Path:
+    RUNS.mkdir(parents=True, exist_ok=True)
+    path = RUNS / f"{suite}_{today}.jsonl"
+    with path.open("w", encoding="utf-8", newline="\n") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+    return path
+
+
+def graph_deps() -> Any:
+    from support_agent.graph.deps import GraphDeps
+
+    return GraphDeps.from_settings(get_settings(), get_sessionmaker())
+
+
+def split_of(rows: list[Any], split: str) -> list[Any]:
+    return [r for r in rows if r.item["split"] == split]
+
+
+async def run_routing(reuse: bool, today: str) -> dict[str, Any]:
+    from support_agent.evaluation.routing import RoutingRecord, record_routing, routing_metrics
+
+    deps = graph_deps()
+    cal = deps.calibration
+    if reuse:
+        path = latest_run("routing")
+        records = [RoutingRecord.from_json(r) for r in load_jsonl(path)]
+    else:
+        items = load_jsonl(EVAL_DIR / "routing.jsonl")
+        t0 = time.perf_counter()
+        records = await record_routing(deps, items)
+        print(f"  recorded {len(records)} tickets in {time.perf_counter() - t0:.0f}s")
+        path = save_run("routing", today, [r.to_json() for r in records])
+    max_turns = deps.settings.max_turns_per_ticket
+    return {
+        "suite": "routing",
+        "run": path.relative_to(PROJECT_ROOT).as_posix(),
+        "calibration": {
+            "method": cal.method,
+            "classifier_min_confidence": cal.classifier_min_confidence,
+            "fitted_at": cal.fitted_at,
+        },
+        "test": routing_metrics(
+            split_of(records, "test"), cal.classifier_min_confidence, max_turns
+        ),
+        "calibration_split": routing_metrics(
+            split_of(records, "calibration"), cal.classifier_min_confidence, max_turns
+        ),
+        "all": routing_metrics(records, cal.classifier_min_confidence, max_turns),
+    }
+
+
+def pct(x: float) -> str:
+    return f"{x:.3f}"
+
+
+def render_routing(res: dict[str, Any]) -> str:
+    t, c, a = res["test"], res["calibration_split"], res["all"]
+    lines = [
+        "## Routing",
+        "",
+        f"Data set: `data/eval/routing.jsonl` ({a['n']} tickets; test split {t['n']}). Run: "
+        f"`{res['run']}`. Classifier threshold {res['calibration']['classifier_min_confidence']}"
+        f" ({res['calibration']['method']}).",
+        "",
+        "| Split | n | Route accuracy | Escalation precision | Escalation recall | "
+        "Issue-type accuracy | Classifier failures |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for name, mt in (("**test**", t), ("calibration", c), ("all", a)):
+        lines.append(
+            f"| {name} | {mt['n']} | **{pct(mt['accuracy'])}** | "
+            f"{pct(mt['escalation_precision'])} | {pct(mt['escalation_recall'])} | "
+            f"{pct(mt['issue_type_accuracy'])} | {mt['classifier_failures']} |"
+        )
+    routes = list(t["confusion"])
+    lines += [
+        "",
+        "Confusion matrix (test; rows = expected, columns = decided):",
+        "",
+        "| expected \\ decided | " + " | ".join(routes) + " |",
+        "|---|" + "---|" * len(routes),
+    ]
+    for exp, row in t["confusion"].items():
+        lines.append(f"| {exp} | " + " | ".join(str(row[r]) for r in routes) + " |")
+    lines += [
+        "",
+        "Accuracy by expected rule (all tickets): "
+        + ", ".join(f"`{k}` {v[0]}/{v[1]}" for k, v in a["by_rule"].items())
+        + ".",
+        "",
+        "By group (all tickets): "
+        + ", ".join(f"{k} {v[0]}/{v[1]}" for k, v in a["by_group"].items())
+        + ".",
+        "",
+    ]
+    if t["errors"]:
+        lines += ["Errors on the test split:", ""]
+        for e in t["errors"]:
+            cls = e["classification"]
+            detail = (
+                f"issue {cls['issue_type']}, urgency {cls['urgency']}, sentiment "
+                f"{cls['sentiment']}, complexity {cls['complexity']}, account action "
+                f"{cls['requires_account_action']}, human {cls['human_requested']}, confidence "
+                f"{cls['confidence']}"
+                if isinstance(cls, dict)
+                else str(cls)
+            )
+            lines.append(
+                f'- `{e["id"]}` "{e["text"][:90]}": expected {e["expected"]}, got '
+                f"{e['got']} ({detail})"
+            )
+        lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def keep_item(item: dict[str, Any], skip_languages: set[str], kinds: set[str] | None) -> bool:
+    """Run filter (budget): drop some languages or question kinds from the answers suite."""
+    if item.get("language") in skip_languages:
+        return False
+    return kinds is None or item["kind"] in kinds
+
+
+async def run_answers(
+    reuse: bool,
+    today: str,
+    skip_languages: set[str] | None = None,
+    kinds: set[str] | None = None,
+) -> dict[str, Any]:
+    from support_agent.evaluation.answers import (
+        AnswerJudgement,
+        AnswerRecord,
+        answer_metrics,
+        record_answers,
+    )
+    from support_agent.rag.confidence import Calibration
+
+    deps = graph_deps()
+    cal = deps.calibration
+    skip = skip_languages or set()
+    if reuse:
+        path = latest_run("answers")
+        records = [
+            r
+            for r in (AnswerRecord.from_json(d) for d in load_jsonl(path))
+            if keep_item(r.item, skip, kinds)
+        ]
+    else:
+        items = [it for it in load_jsonl(EVAL_DIR / "answers.jsonl") if keep_item(it, skip, kinds)]
+        judge = resilient(
+            chat_model(Tier.LARGE, temperature=None).with_structured_output(AnswerJudgement)
+        )
+        # Finished questions are appended to a partial file: an interrupted run (budget, network)
+        # resumes without paying for them again. Records with an error are retried.
+        # Named after the models: records from another model never resume into this run.
+        models = describe(get_settings())
+        tag = "_".join(str(models[f"model_{t.value}"]).split(":")[-1] for t in Tier)
+        partial = RUNS / f"answers_{tag}.partial.jsonl"
+        done = {
+            r["item"]["id"]: AnswerRecord.from_json(r)
+            for r in (load_jsonl(partial) if partial.exists() else [])
+            if not r["error"]
+        }
+        todo = [it for it in items if it["id"] not in done]
+        print(f"  {len(done)} questions resumed from {partial.name}, {len(todo)} to run")
+        RUNS.mkdir(parents=True, exist_ok=True)
+
+        def keep(record: AnswerRecord) -> None:
+            if not record.error:
+                with partial.open("a", encoding="utf-8", newline="\n") as f:
+                    f.write(json.dumps(record.to_json(), ensure_ascii=False) + "\n")
+
+        t0 = time.perf_counter()
+        fresh = await record_answers(deps, judge, todo, on_record=keep)
+        print(f"  recorded {len(fresh)} questions in {time.perf_counter() - t0:.0f}s")
+        by_id = done | {r.item["id"]: r for r in fresh}
+        records = [by_id[it["id"]] for it in items]
+        path = save_run("answers", today, [r.to_json() for r in records])
+        # A filtered run keeps the partial file: it also holds the skipped questions' records.
+        if not any(r.error for r in records) and not skip and kinds is None:
+            partial.unlink(missing_ok=True)
+    test = split_of(records, "test")
+    timings = {
+        stage: [r.timings_ms[stage] for r in records if stage in r.timings_ms]
+        for stage in ("rewrite", "retrieve", "answer", "grounding")
+    }
+    baseline = Calibration.provisional().model_copy(
+        update={
+            "answer_min_confidence": cal.answer_min_confidence,
+            "evidence_min_score": cal.evidence_min_score,
+        }
+    )
+    res = {
+        "suite": "answers",
+        "run": path.relative_to(PROJECT_ROOT).as_posix(),
+        "filters": {"skip_languages": sorted(skip), "kinds": sorted(kinds) if kinds else None},
+        "calibration": cal.model_dump(mode="json"),
+        "test": answer_metrics(test, cal),
+        "calibration_split": answer_metrics(split_of(records, "calibration"), cal),
+        "baseline_uncalibrated_test": answer_metrics(test, baseline)["calibration"],
+        "latency_ms": {
+            k: {"p50": percentile(v, 50), "p95": percentile(v, 95), "n": len(v)}
+            for k, v in timings.items()
+        },
+        "errors": [r.item["id"] for r in records if r.error],
+    }
+    res["reliability_png"] = plot_reliability(res, today)
+    return res
+
+
+def plot_reliability(res: dict[str, Any], today: str) -> str:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(5, 5))
+    ax.plot([0, 1], [0, 1], linestyle="--", color="#888", linewidth=1, label="perfect")
+    for key, label, color in (
+        ("test", "calibrated (test split)", "#1f6feb"),
+        ("calibration_split", "calibrated (fit split)", "#8fb8f5"),
+    ):
+        bins = res[key]["calibration"]["bins"]
+        if bins:
+            ax.plot(
+                [b["mean_confidence"] for b in bins],
+                [b["accuracy"] for b in bins],
+                marker="o",
+                color=color,
+                label=f"{label}, ECE {res[key]['calibration']['ece']:.3f}",
+            )
+            for b in bins:
+                ax.annotate(
+                    str(b["count"]),
+                    (b["mean_confidence"], b["accuracy"]),
+                    textcoords="offset points",
+                    xytext=(4, -10),
+                    fontsize=7,
+                    color=color,
+                )
+    base = res["baseline_uncalibrated_test"]["bins"]
+    if base:
+        ax.plot(
+            [b["mean_confidence"] for b in base],
+            [b["accuracy"] for b in base],
+            marker="s",
+            color="#d29922",
+            alpha=0.8,
+            label="uncalibrated top score × groundedness (test), ECE "
+            f"{res['baseline_uncalibrated_test']['ece']:.3f}",
+        )
+    ax.set_xlabel("predicted probability that the answer is correct")
+    ax.set_ylabel("observed share of correct answers")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1.02)
+    ax.set_title("Reliability diagram (knowledge answers)")
+    ax.legend(loc="lower right", fontsize=7)
+    fig.tight_layout()
+    out = REPORTS / f"reliability_{today}.png"
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+    return out.relative_to(PROJECT_ROOT).as_posix()
+
+
+def render_answers(res: dict[str, Any]) -> str:
+    t, c = res["test"], res["calibration_split"]
+    cal = res["calibration"]
+    lines = [
+        "## Knowledge answers and calibration",
+        "",
+        f"Data set: `data/eval/answers.jsonl` (test split: {t['n']} questions). Run: "
+        f"`{res['run']}`. Confidence model: {cal['method']}"
+        + (f", fitted {cal['fitted_at']}" if cal.get("fitted_at") else "")
+        + f". Thresholds: evidence {cal['evidence_min_score']}, answer "
+        f"{cal['answer_min_confidence']}.",
+        "",
+        "| Split | Answered | Faithfulness (N2) | Correctness | Required facts | Correct "
+        "coverage | Escalation precision | Escalation recall | Abstention recall |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for name, mt in (("**test**", t), ("calibration", c)):
+        lines.append(
+            f"| {name} | {mt['answered']}/{mt['n']} | **{pct(mt['faithfulness'])}** | "
+            f"{pct(mt['correctness'])} | {pct(mt['required_facts_recall'])} | "
+            f"{pct(mt['coverage_correct'])} | {pct(mt['escalation_precision'])} | "
+            f"{pct(mt['escalation_recall'])} | {pct(mt['abstention_recall'])} |"
+        )
+    lines += [
+        "",
+        "Decisions on the test split:",
+        "",
+        "| kind | answer | clarify | escalate | handoff | sent answers correct |",
+        "|---|---|---|---|---|---|",
+    ]
+    for kind, row in t["actions"].items():
+        sent, ok = t["sent_correct"].get(kind, [0, 0])
+        lines.append(
+            f"| {kind} | " + " | ".join(str(v) for v in row.values()) + f" | {ok}/{sent} |"
+        )
+    lines += ["", f"Wrong or unfaithful answers sent on the test split: **{t['wrong_sent']}**."]
+    tc, base = t["calibration"], res["baseline_uncalibrated_test"]
+    lines += [
+        "",
+        f"Calibration on the test split ({tc['n']} scored answers, {tc['positives']} correct): "
+        f"ECE **{tc['ece']:.3f}**, Brier {tc['brier']:.3f}; uncalibrated baseline (top score × "
+        f"groundedness) ECE {base['ece']:.3f}, Brier {base['brier']:.3f}.",
+        "",
+        f"![Reliability diagram]({Path(res['reliability_png']).name})",
+        "",
+        "Latency per stage (all questions, ms): "
+        + ", ".join(
+            f"{k} p50 {v['p50']:.0f} / p95 {v['p95']:.0f}"
+            for k, v in res["latency_ms"].items()
+            if v["n"]
+        )
+        + ".",
+        "",
+    ]
+    if cal.get("rationale"):
+        lines += ["How the thresholds were chosen:", ""]
+        lines += [f"- `{k}`: {v}" for k, v in cal["rationale"].items()]
+        lines.append("")
+    if t["wrong_answers"]:
+        lines += ["Answers judged wrong or unfaithful (test split, before the threshold):", ""]
+        for w in t["wrong_answers"]:
+            j = w["judge"] or {}
+            lines.append(
+                f"- `{w['id']}` {w['question'][:80]!r}: {j.get('comment', '')} "
+                f"unsupported: {j.get('unsupported_claims', [])}"
+            )
+        lines.append("")
+    if t["unanswerable_answered"]:
+        lines.append(f"Unanswerable questions that were answered: {t['unanswerable_answered']}.")
+        lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+async def main(
+    suite: str,
+    rows: list[str],
+    reuse: bool = False,
+    skip_languages: set[str] | None = None,
+    kinds: set[str] | None = None,
+) -> int:
     today = datetime.now(UTC).strftime("%Y-%m-%d")
     REPORTS.mkdir(exist_ok=True)
     json_path = REPORTS / f"eval_{today}.json"
     data: dict[str, Any] = (
         json.loads(json_path.read_text(encoding="utf-8")) if json_path.exists() else {}
     )
+    if suite in ("routing", "answers"):
+        settings = get_settings()
+        print(f"{suite} suite, model profile {settings.model_profile.value}")
+        res = (
+            await run_routing(reuse, today)
+            if suite == "routing"
+            else await run_answers(reuse, today, skip_languages, kinds)
+        )
+        res["generated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+        res["model_profile"] = settings.model_profile.value
+        res["models"] = {k: v for k, v in describe(settings).items() if k != "base_url"}
+        data[suite] = res
+        render = render_routing if suite == "routing" else render_answers
+        data.setdefault("_rendered", {})[suite] = render(res)
     if suite == "retrieval":
         settings = get_settings()
         print(f"retrieval suite, model profile {settings.model_profile.value}")
@@ -354,7 +736,8 @@ async def main(suite: str, rows: list[str]) -> int:
         res["model_profile"] = settings.model_profile.value
         prev = previous_report("retrieval", today)
         old = data.get("retrieval")
-        if old and old.get("dataset") == res["dataset"]:  # partial re-run: merge rows
+        same = old and old.get("dataset") == res["dataset"] and old.get("config") == res["config"]
+        if same:  # partial re-run of the same data and index: merge rows
             merged = {**old["rows"], **res["rows"]}
             res["rows"] = {k: merged[k] for k in ROWS if k in merged}
             res["misses"] = {**old.get("misses", {}), **res["misses"]}
@@ -371,7 +754,13 @@ async def main(suite: str, rows: list[str]) -> int:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--suite", choices=["retrieval"], required=True)
+    p.add_argument("--suite", choices=["retrieval", "routing", "answers"], required=True)
     p.add_argument("--rows", default=",".join(ROWS), help="comma-separated ablation rows")
+    p.add_argument("--reuse", action="store_true", help="re-score the last recorded run")
+    p.add_argument("--skip-languages", default="", help="answers: e.g. 'pl' (budget)")
+    p.add_argument("--kinds", default="", help="answers: e.g. 'hard,unanswerable' (budget)")
     a = p.parse_args()
-    sys.exit(run(main(a.suite, [r.strip() for r in a.rows.split(",") if r.strip()])))
+    rows = [r.strip() for r in a.rows.split(",") if r.strip()]
+    skip = {s.strip() for s in a.skip_languages.split(",") if s.strip()}
+    kinds = {k.strip() for k in a.kinds.split(",") if k.strip()} or None
+    sys.exit(run(main(a.suite, rows, a.reuse, skip, kinds)))
