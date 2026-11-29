@@ -28,7 +28,7 @@
   "answer_min_confidence": 0.7432,
   "evidence_min_score": 0.6754,
   "classifier_min_confidence": 0.35,
-  "fitted_at": "2026-11-29T17:47:24+00:00",
+  "fitted_at": "2026-11-29T19:11:15+00:00",
   "fitted_on": {
     "answers_run": "reports/runs/answers_2026-11-29.jsonl",
     "routing_run": "reports/runs/routing_2026-11-29.jsonl",
@@ -36,7 +36,7 @@
     "scored_answers": 52,
     "correct_answers": 49,
     "answerable_questions": 43,
-    "routing_tickets": 101,
+    "routing_tickets": 105,
     "l2": 1.0,
     "nonnegative": true,
     "dropped_features": [
@@ -338,6 +338,6 @@
   "rationale": {
     "answer_min_confidence": "lowest cost on the 50 calibration answers that pass the evidence gate, a wrong answer sent = 5 needless escalations: 1 of 2 wrong sent, 0 of 48 correct escalated; same choice for wrong_cost in [1, 2, 3, 5, 8, 10, 13]. The block-95%-of-wrong rule would give 0.9544 (escalates 13 correct answers)",
     "evidence_min_score": "largest value that keeps >= 98% of the 43 answerable calibration questions (stops 12/15 unanswerable ones before the LLM call)",
-    "classifier_min_confidence": "best route accuracy (0.990) on the 101 calibration tickets over 0.30-0.95 (ties: lowest)"
+    "classifier_min_confidence": "best route accuracy (0.990) on the 105 calibration tickets over 0.30-0.95 (ties: lowest)"
   }
 }
