@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from support_agent.graph.nodes.escalation import HandoffNote
 from support_agent.graph.nodes.knowledge import KnowledgeAnswer
 from support_agent.graph.state import IssueType, TicketClassification
+from support_agent.memory.consolidation import TicketMemory
 from support_agent.rag.grounding import GroundingCheck, SentenceVerdict
 from support_agent.rag.query import StandaloneQuestion
 from support_agent.rag.retrieval import ContextBlock, RetrievalResult, RetrievedChunk
@@ -79,6 +80,8 @@ class Brain:
         self.rewrite: Callable[[str], str] = lambda q: q
         self.unsupported_sentences: set[int] = set()  # groundedness check verdicts
         self.agent_steps: deque[Step] = deque()
+        # long-term memory extraction: queued results, then a generic summary
+        self.memories: deque[TicketMemory | Exception] = deque()
         self.calls: list[tuple[str, list[BaseMessage]]] = []  # (bound tool/schema, messages)
 
     def called(self, name: str) -> int:
@@ -100,6 +103,12 @@ class Brain:
                     SentenceVerdict(n=i, supported=i not in self.unsupported_sentences)
                     for i in range(1, n + 1)
                 ]
+            )
+        elif name == "TicketMemory":
+            value = (
+                self.memories.popleft()
+                if self.memories
+                else TicketMemory(summary="The customer asked a question and got an answer.")
             )
         elif name == "StandaloneQuestion":
             prompt = str(messages[-1].content)
