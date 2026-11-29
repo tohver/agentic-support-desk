@@ -88,6 +88,8 @@ def build_persist(deps: GraphDeps) -> NodeFn:
                 row.status = status
                 if summary:
                     row.summary = summary
+                if row.subject is None:  # created empty by the API
+                    row.subject = (ticket.subject or summary or turn.text)[:200]
             messages = [
                 {
                     "ticket_id": ticket.ticket_id,
