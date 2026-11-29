@@ -37,15 +37,22 @@ class KnowledgeSearch(Protocol):
     ) -> RetrievalResult: ...
 
 
-class MemoryReader(Protocol):
+class Memory(Protocol):
+    """Long-term memory port (`support_agent.memory.LongTermMemory`)."""
+
     async def recall(self, tenant_id: str, customer_id: str, query: str) -> list[str]: ...
+
+    async def after_turn(self, ticket_id: str) -> None: ...
 
 
 class NoMemory:
-    """Placeholder until long-term memory (M7)."""
+    """No long-term memory (tests, anonymous demos, `MEMORY_ENABLED=false`)."""
 
     async def recall(self, tenant_id: str, customer_id: str, query: str) -> list[str]:
         return []
+
+    async def after_turn(self, ticket_id: str) -> None:
+        return None
 
 
 def utcnow() -> datetime:
@@ -60,7 +67,7 @@ class GraphDeps:
     knowledge: KnowledgeSearch
     session_factory: async_sessionmaker[AsyncSession]
     now: Callable[[], datetime] = utcnow
-    memory: MemoryReader = field(default_factory=NoMemory)
+    memory: Memory = field(default_factory=NoMemory)
     calibration: Calibration = field(default_factory=Calibration.provisional)
 
     @classmethod
