@@ -701,12 +701,197 @@ def render_answers(res: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+async def run_memory() -> dict[str, Any]:
+    """Memory dedup on labelled summary pairs: embedding pre-filter + small-model check.
+
+    Stage 1 (local): the highest similarity that keeps >= 95 % of the calibration duplicates.
+    Stage 2 (small model, one call per candidate pair): the production `confirm_duplicates`.
+    Embedding-only (best F1 on calibration) is reported for comparison.
+    """
+    from support_agent.evaluation.memory import choose_dedup_threshold, point, threshold_for_recall
+    from support_agent.memory.consolidation import SameMemory, confirm_duplicates
+
+    settings = get_settings()
+    items = load_jsonl(EVAL_DIR / "memory_pairs.jsonl")
+    emb = embeddings(settings)
+    # as the store scores a new summary (b) against a stored one (a): query vs document
+    docs = np.asarray(await emb.aembed_documents([it["a"] for it in items]), dtype=np.float32)
+    queries = np.asarray([await emb.aembed_query(it["b"]) for it in items], dtype=np.float32)
+    docs /= np.linalg.norm(docs, axis=1, keepdims=True)
+    queries /= np.linalg.norm(queries, axis=1, keepdims=True)
+    scores = [float(s) for s in (docs * queries).sum(axis=1)]
+    labels = [bool(it["duplicate"]) for it in items]
+    cal = [i for i, it in enumerate(items) if it["split"] == "calibration"]
+    tst = [i for i, it in enumerate(items) if it["split"] == "test"]
+
+    def pick(idx: list[int], values: list[Any]) -> list[Any]:
+        return [values[i] for i in idx]
+
+    prefilter = threshold_for_recall(pick(cal, scores), pick(cal, labels), 0.95)
+    emb_only, _ = choose_dedup_threshold(pick(cal, scores), pick(cal, labels))
+    judge = resilient(chat_model(Tier.SMALL).with_structured_output(SameMemory))
+    sem = asyncio.Semaphore(6)
+
+    async def confirmed(i: int) -> bool:
+        if scores[i] < prefilter.threshold:
+            return False
+        async with sem:
+            return await confirm_duplicates(judge, items[i]["b"], [items[i]["a"]]) == [0]
+
+    final = list(await asyncio.gather(*(confirmed(i) for i in range(len(items)))))
+
+    def two_stage(idx: list[int]) -> dict[str, float]:
+        p = point([1.0 if final[i] else 0.0 for i in idx], pick(idx, labels), 0.5)
+        return {"precision": p.precision, "recall": p.recall, "f1": p.f1}
+
+    return {
+        "suite": "memory",
+        "dataset": {"file": "data/eval/memory_pairs.jsonl", "pairs": len(items)},
+        "embedding": embedding_identity(settings),
+        "small_model": describe(settings)["model_small"],
+        "prefilter": prefilter.__dict__,
+        "configured_prefilter": settings.memory_dedup_min_similarity,
+        "prefilter_test": point(pick(tst, scores), pick(tst, labels), prefilter.threshold).__dict__,
+        "embedding_only": emb_only.__dict__,
+        "embedding_only_test": point(
+            pick(tst, scores), pick(tst, labels), emb_only.threshold
+        ).__dict__,
+        "two_stage": {"calibration": two_stage(cal), "test": two_stage(tst)},
+        "llm_calls": sum(1 for s in scores if s >= prefilter.threshold),
+        "scores": {
+            "duplicate": sorted(round(s, 3) for s, y in zip(scores, labels, strict=True) if y),
+            "different": sorted(round(s, 3) for s, y in zip(scores, labels, strict=True) if not y),
+        },
+        "errors": [
+            {"id": it["id"], "split": it["split"], "score": round(sc, 3), "duplicate": y}
+            for it, sc, y, f in zip(items, scores, labels, final, strict=True)
+            if f != y
+        ],
+    }
+
+
+def render_memory(res: dict[str, Any]) -> str:
+    pf, eo, eot = res["prefilter"], res["embedding_only"], res["embedding_only_test"]
+    ts = res["two_stage"]
+
+    def row(name: str, m: dict[str, float]) -> str:
+        return f"| {name} | {m['precision']:.3f} | {m['recall']:.3f} | {m['f1']:.3f} |"
+
+    lines = [
+        "## Long-term memory: merging repeated ticket summaries",
+        "",
+        f"Data set: `{res['dataset']['file']}` ({res['dataset']['pairs']} labelled summary "
+        f"pairs, half calibration, half test). Embeddings `{res['embedding']}`; similarity = "
+        "cosine of the new summary's query embedding and the stored summary's document "
+        "embedding (as the store computes it). Small model: "
+        f"`{res['small_model']}`.",
+        "",
+        f"Stage 1 pre-filter: {pf['threshold']} (highest value keeping >= 95 % of the "
+        f"calibration duplicates; configured: {res['configured_prefilter']}). Stage 2: the small "
+        f"model confirms each candidate ({res['llm_calls']} of {res['dataset']['pairs']} pairs "
+        "needed the call).",
+        "",
+        "| Method | Precision | Recall | F1 |",
+        "|---|---|---|---|",
+        row(f"embedding only, best F1 on calibration ({eo['threshold']}), test", eot),
+        row("**two-stage, test**", ts["test"]),
+        row("two-stage, calibration", ts["calibration"]),
+        "",
+        f"Similarity of duplicates: {res['scores']['duplicate']}",
+        "",
+        f"Similarity of different pairs: {res['scores']['different']}",
+        "",
+        f"Two-stage errors: {res['errors'] or 'none'}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+async def run_conversations(only: set[str] | None, today: str) -> dict[str, Any]:
+    """Scripted conversations with real models on a throw-away copy of the database."""
+    from support_agent.db.session import make_engine
+    from support_agent.evaluation.conversations import (
+        database_copy,
+        load_scenarios,
+        run_scenario,
+        summarise,
+    )
+    from support_agent.graph.deps import GraphDeps
+    from support_agent.graph.workflow import postgres_checkpointer
+    from support_agent.memory.store import LongTermMemory, postgres_store
+
+    scenarios = load_scenarios(EVAL_DIR / "conversations.yaml")
+    if only:
+        scenarios = [s for s in scenarios if s["id"] in only]
+    records = []
+    t0 = time.perf_counter()
+    async with database_copy(get_settings()) as cfg:
+        engine = make_engine(cfg.database_url)
+        sf = get_sessionmaker(engine)
+        deps = GraphDeps.from_settings(cfg, sf)
+        async with postgres_checkpointer(cfg.psycopg_dsn) as saver, postgres_store(cfg) as store:
+            memory = LongTermMemory(store, deps.small, sf, cfg, background=False)
+            for scenario in scenarios:
+                print(f"  {scenario['id']}: {scenario['title']}", flush=True)
+                records.append(await run_scenario(deps, memory, saver, scenario))
+        await engine.dispose()
+    path = save_run("conversations", today, [r.to_json() for r in records])
+    return {
+        "suite": "conversations",
+        "run": path.relative_to(PROJECT_ROOT).as_posix(),
+        "seconds": round(time.perf_counter() - t0),
+        "summary": summarise(records),
+        "scenarios": [r.to_json() for r in records],
+    }
+
+
+def render_conversations(res: dict[str, Any]) -> str:
+    s = res["summary"]
+    lines = [
+        "## Conversations",
+        "",
+        f"Data set: `data/eval/conversations.yaml` ({s['scenarios']} scenarios, real models, a "
+        f"copy of the database). Run: `{res['run']}` ({res['seconds']} s).",
+        "",
+        f"Scenarios passed: **{s['passed']}/{s['scenarios']}**; checks passed "
+        f"{s['checks_passed']}/{s['checks']}; long-term memory scenarios "
+        f"**{s['memory_passed']}/{s['memory_scenarios']}**.",
+        "",
+        "| Scenario | Result | Failed checks |",
+        "|---|---|---|",
+    ]
+    for r in res["scenarios"]:
+        failed = [
+            f"{c['name']}: {c['detail']}" for t in r["turns"] for c in t["checks"] if not c["ok"]
+        ] + [f"{c['name']}: {c['detail']}" for c in r["memory_checks"] if not c["ok"]]
+        if r["error"]:
+            failed.append(f"error: {r['error'][:160]}")
+        result = "pass" if r["passed"] else "**fail**"
+        lines.append(f"| `{r['id']}` {r['title']} | {result} | {'; '.join(failed) or ''} |")
+    if s["controls"]:
+        lines += [
+            "",
+            "Same last ticket without long-term memory (control, not asserted):",
+            "",
+            "| Scenario | Preference used with memory | without memory |",
+            "|---|---|---|",
+        ]
+        lines += [
+            f"| `{c['id']}` | {'yes' if c['with_memory'] else 'no'} | "
+            f"{'yes' if c['without_memory'] else 'no'} |"
+            for c in s["controls"]
+        ]
+    lines.append("")
+    return "\n".join(lines)
+
+
 async def main(
     suite: str,
     rows: list[str],
     reuse: bool = False,
     skip_languages: set[str] | None = None,
     kinds: set[str] | None = None,
+    only: set[str] | None = None,
 ) -> int:
     today = datetime.now(UTC).strftime("%Y-%m-%d")
     REPORTS.mkdir(exist_ok=True)
@@ -728,6 +913,19 @@ async def main(
         data[suite] = res
         render = render_routing if suite == "routing" else render_answers
         data.setdefault("_rendered", {})[suite] = render(res)
+    if suite == "conversations":
+        settings = get_settings()
+        print(f"conversations suite, model profile {settings.model_profile.value}")
+        res = await run_conversations(only, today)
+        res["generated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+        res["models"] = {k: v for k, v in describe(settings).items() if "base_url" not in k}
+        data["conversations"] = res
+        data.setdefault("_rendered", {})["conversations"] = render_conversations(res)
+    if suite == "memory":
+        res = await run_memory()
+        res["generated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+        data["memory"] = res
+        data.setdefault("_rendered", {})["memory"] = render_memory(res)
     if suite == "retrieval":
         settings = get_settings()
         print(f"retrieval suite, model profile {settings.model_profile.value}")
@@ -754,13 +952,19 @@ async def main(
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--suite", choices=["retrieval", "routing", "answers"], required=True)
+    p.add_argument(
+        "--suite",
+        choices=["retrieval", "routing", "answers", "memory", "conversations"],
+        required=True,
+    )
     p.add_argument("--rows", default=",".join(ROWS), help="comma-separated ablation rows")
     p.add_argument("--reuse", action="store_true", help="re-score the last recorded run")
     p.add_argument("--skip-languages", default="", help="answers: e.g. 'pl' (budget)")
     p.add_argument("--kinds", default="", help="answers: e.g. 'hard,unanswerable' (budget)")
+    p.add_argument("--only", default="", help="conversations: scenario ids, e.g. 'm01,c03'")
     a = p.parse_args()
     rows = [r.strip() for r in a.rows.split(",") if r.strip()]
     skip = {s.strip() for s in a.skip_languages.split(",") if s.strip()}
     kinds = {k.strip() for k in a.kinds.split(",") if k.strip()} or None
-    sys.exit(run(main(a.suite, rows, a.reuse, skip, kinds)))
+    only = {o.strip() for o in a.only.split(",") if o.strip()} or None
+    sys.exit(run(main(a.suite, rows, a.reuse, skip, kinds, only)))

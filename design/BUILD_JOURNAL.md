@@ -5,9 +5,9 @@ decision was made. It is written for someone who is new to AI agents and does no
 technical terms yet. Each term is explained the first time it appears, and there is a short
 glossary at the end.
 
-Status (2026-11-29): milestones M0–M6 are finished. M0–M5 are merged into the main version on
-GitHub; M6 (measured quality and calibrated decisions) is waiting for your review as a pull request.
-M7 (long-term memory) is next.
+Status (2026-11-29): milestones M0–M7 are finished. M0–M5 are merged into the main version on
+GitHub; M6 (measured quality and calibrated decisions) and M7 (long-term memory) are waiting for
+your review as pull requests. M8 (web API, security, demo screen) is next.
 
 ---
 
@@ -46,6 +46,12 @@ them later is expensive.
 | D6 | Demo screen? | A small web chat (Streamlit) with a side panel | The side panel shows *why* the system did something (route, sources, confidence), which is what a reviewer wants to see. |
 | D7 | Where does it run? | On your computer with Docker | Docker starts the database and services with one command, the same way on every machine. A public online demo would cost money and risk leaking the API budget. |
 | D8 | Public repository and licence? | Public on GitHub, MIT licence; the specification folders `docs/` and `solution/` are **not** published | MIT is the standard open licence for portfolios. The specification and the old course code are not portfolio content. |
+
+**Changed later (M6):** the course budget for OpenAI models ran out, so the measurements since M6
+use Anthropic's Claude (Haiku 5.5 for small tasks, Sonnet 5.5 for answers) through the same
+proxy service, and a free embedding model that runs on this computer
+(`snowflake-arctic-embed-m-v1.5`, also 512 numbers). The OpenAI setup still works; switching back
+is one setting plus re-building the search index.
 
 ---
 
@@ -371,9 +377,14 @@ What happened on the way:
 * **The OpenAI budget of the course ran out twice** ($5 per key). With your approval the whole
   evaluation moved to Claude (Haiku 5.5 for the small steps, Sonnet 5.5 for answers and the judge)
   and to a free local embedding model. The project's design paid off here: one setting switches
-  the provider. Three small fixes were needed (Claude 5.x refuses a "temperature" setting and a
-  forced tool call; the local model needed its own "query" prompt), and the search quality with the
-  local model is as good as before (Recall@5 1.000).
+  the provider. A few fixes were needed: Claude 5.x refuses a "temperature" setting, the old local
+  model produced 384 numbers instead of 512, and the new one needs its own "query" prompt. The
+  search quality with the local model is as good as before (Recall@5 1.000).
+* **The account assistant did not work at all with Claude Sonnet**, and the evaluation could not
+  have noticed, because it does not use the account assistant. The start-up check found it: the
+  assistant forced the AI to call a tool, which Claude Sonnet 5.5 refuses. Now the AI is asked
+  instead, and if it answers with text, it gets one reminder before a person takes over. A real
+  conversation (list bookings, cancel one, say "no") confirmed the fix.
 * **The planned rule for the answer threshold failed.** It said "block 95 % of the wrong answers".
   The calibration half had only 3 wrong answers, so the rule blocked all three, and on the test
   half it sent a third of the correct answers to a person while still letting both wrong test
@@ -395,6 +406,67 @@ check, and a "partly answered" flag.
 
 Documents: `design/EVALUATION.md`, ADR-004 (confidence and thresholds), ADR-007 (which model does
 what).
+
+---
+
+## 8b. Milestone M7: remembering customers
+
+Goal: when a customer comes back weeks later, the assistant should know what matters from earlier
+conversations ("I always train at Kreuzberg") without being flooded with old chat text.
+
+What was built:
+
+* **One memory per ticket, written when the ticket closes.** A small AI reads the finished
+  conversation (with e-mail addresses and phone numbers already hidden) and returns two things: a
+  one-sentence summary and any lasting preferences the customer stated (favourite club, class,
+  time, trainer, contact channel, language). Everything else is decided by the program. This runs
+  in the background after the reply is sent, so the customer does not wait, and a memory problem
+  can never break the conversation. Tickets left open for a day are handled by a maintenance
+  script (`scripts/memory_maintenance.py`), which also deletes expired memories.
+* **Stored in the same PostgreSQL database** as everything else, using LangGraph's "store" with
+  its own search index. Like the help-article index, it remembers which embedding model built it
+  and refuses to work with a different one.
+* **Rules for preferences.** The newest statement wins, even if an older conversation is processed
+  later; "that no longer applies" deletes a preference; a one-off request ("book yoga tomorrow") is
+  not a preference.
+* **No repeats.** If a customer has the same problem twice, both tickets become one memory.
+* **Forgetting.** Memories expire after a year (preferences after two), and everything about a
+  customer can be deleted on request.
+* **Using it.** The account assistant sees the preferences and uses them as defaults: asked for "a
+  yoga class this week", it searches the preferred club first, unless the customer names another.
+  The class search got a "club" filter for this.
+* **A conversation test set:** 17 scripted conversations with real AI models, run on a copy of the
+  database so that test cancellations do not change the real data. Six of them are about returning
+  customers: a preference is used, changed, withdrawn, overruled by an explicit request, and a
+  one-off request is not stored. For two of them the last conversation is repeated with the memory
+  switched off, as a comparison ("control").
+
+What happened on the way:
+
+* **The guessed number for "is this a repeat?" was wrong.** The plan was "two summaries that are
+  85 % similar are the same". Measured on 48 hand-written pairs, real repeats score only 50–73 %,
+  so nothing would ever have been merged. Worse, "yoga at Kreuzberg" and "yoga at Mitte" score as
+  high as true repeats: the similarity measure cannot see that one word. The fix uses two steps: the
+  similarity finds candidates, and a small AI checks each candidate. On the test pairs this was
+  right every time; the similarity alone merged wrong pairs one time in five.
+* **The first test of the memory proved less than it seemed.** Without long-term memory the
+  assistant also knew the customer's favourite club, because it already sees short summaries of
+  the last five tickets. The test now adds five other tickets in between: with memory the
+  assistant used the preference both times, without memory never.
+* **The conversation tests found a routing gap that the M6 tests had missed:** "find me a yoga
+  class this week" was treated as a general question, but the timetable is live data that only the
+  account assistant can search. The classifier instructions were corrected and eight such tickets
+  were added to the routing test set (routing accuracy on the test half: 96.4 % → 97.7 %).
+* **One test still fails, on purpose:** "Can I bring a friend?" does not find the article about
+  guest passes (it says "guest", not "friend"). This is recorded as an issue, not hidden.
+
+Results: 16 of 17 conversations pass, all 6 memory conversations pass, and the comparison shows
+the effect of the memory: with it, the assistant used the stored preference as its search filter
+in both cases, without it in neither. 279 automatic tests (no AI needed) pass, including tests on
+the real PostgreSQL store. The Claude calls for this milestone cost well under one dollar (an
+estimate; the proxy does not report it per run).
+
+Documents: ADR-006 (long-term memory), `design/EVALUATION.md` (memory and conversation results).
 
 ---
 
@@ -426,6 +498,14 @@ Being honest about mistakes is part of good engineering:
 9. **A threshold rule was written before seeing how few wrong answers there would be.** It looked
    strict and principled, but with three examples it was decided by one. Rules for thresholds now
    state the trade-off directly (the cost of a wrong answer against the cost of a hand-over).
+10. **A threshold was set by intuition (85 % similarity) before measuring.** The measurement showed
+    it would never trigger. Every number is now measured before it is trusted, as the project
+    rules say.
+11. **A test that passes for the wrong reason.** The first memory comparison passed without the
+    memory too. A comparison is only useful if the "without" case can fail.
+12. **A switch of AI provider was checked by the evaluation only.** The evaluation passed, but it
+    does not use the account assistant, which did not work on Claude. The start-up check caught
+    it. After a provider change, the start-up check and one real conversation come first.
 
 ---
 
@@ -440,7 +520,9 @@ Being honest about mistakes is part of good engineering:
 * **Only you decide when a pull request is merged.** Merges keep the individual commits (no
   "squash"), so the history shows each small, described step.
 * So far: #1 (review of the evaluation questions), #2 (speed benchmark, ADRs, this journal) and #3
-  (the agent flow, M5) are merged; the M6 pull request is open.
+  (the agent flow, M5) are merged. #4 (M6, quality and calibration) and #5 (M7, long-term memory)
+  are open. #5 is built on top of #4, so after #4 is merged, #5 is pointed at the main version
+  *before* the #4 branch is deleted (the lesson from mistake 7).
 * Some files stay only on your computer and are never published: the specification (`docs/`), the old
   course code (`solution/`) and `.env` with the API keys.
 
@@ -450,7 +532,6 @@ Being honest about mistakes is part of good engineering:
 
 | Milestone | What it adds |
 |---|---|
-| M7 | Long-term memory of each customer |
 | M8 | Web API, security, demo chat screen |
 | M9 | Tracing, speed and cost measurement |
 | M10 | Final polish of the portfolio page |
@@ -472,6 +553,11 @@ Being honest about mistakes is part of good engineering:
 | Recall@5 / MRR | Measures of how often and how high the correct article appears in results. |
 | Calibration | Making a confidence number mean what it says: of answers at 0.9, about 90 % are right. |
 | Threshold | The value above which the agent acts on its own and below which a person takes over. |
+| Long-term memory | What the assistant keeps about a customer between conversations (summaries, preferences). |
+| Consolidation | Turning a finished conversation into a short memory. |
+| Calibration / test half | The part of a test set used to tune numbers / the part used only to report results. |
+| Control | The same test run without the feature being measured, to show what the feature changes. |
+| Pre-filter | A cheap first step that picks candidates for a slower, more careful check. |
 | Idempotency | Doing the same request twice has the same effect as doing it once. |
 | Migration | A versioned script that changes the database structure. |
 | MCP | Model Context Protocol: a standard way for AI apps to use external tools. |

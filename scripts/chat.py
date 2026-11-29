@@ -5,13 +5,15 @@
     uv run python scripts/chat.py --ticket tkt_demo_1 --customer cus_0002   # continue a thread
 
 Shows the route, the reason, citations and tool calls after every reply. Destructive actions ask
-for confirmation (y/n) unless `--yes` / `--no` answers automatically.
+for confirmation (y/n) unless `--yes` / `--no` answers automatically. Long-term memory is on
+(`MEMORY_ENABLED`): a resolved or escalated ticket is consolidated before the script exits.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import sys
 import uuid
 
@@ -22,6 +24,7 @@ from support_agent.graph.deps import GraphDeps, utcnow
 from support_agent.graph.runner import TurnResult, confirm, send_message
 from support_agent.graph.state import Outcome, TicketInfo
 from support_agent.graph.workflow import SupportGraph, build_graph, postgres_checkpointer
+from support_agent.memory import LongTermMemory, postgres_store
 
 
 def show(result: TurnResult) -> None:
@@ -77,7 +80,13 @@ async def main(args: argparse.Namespace) -> None:
     )
     auto = True if args.yes else False if args.no else None
     print(f"ticket {ticket.ticket_id}, customer {ticket.customer_id}, {settings.model_profile}")
-    async with postgres_checkpointer(settings.psycopg_dsn) as saver:
+    async with (
+        postgres_checkpointer(settings.psycopg_dsn) as saver,
+        postgres_store(settings) as store,
+    ):
+        memory = LongTermMemory(store, deps.small, deps.session_factory, settings)
+        if settings.memory_enabled:
+            deps = dataclasses.replace(deps, memory=memory)
         graph = build_graph(deps, saver)
         messages = args.message or []
         interactive = not messages
@@ -97,6 +106,7 @@ async def main(args: argparse.Namespace) -> None:
             result = await send_message(graph, ticket, text)
             show(result)
             await answer_confirmations(graph, result, auto)
+        await memory.drain()  # finish background consolidations before the store closes
 
 
 if __name__ == "__main__":
