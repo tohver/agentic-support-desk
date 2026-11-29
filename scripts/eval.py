@@ -701,6 +701,112 @@ def render_answers(res: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+async def run_memory() -> dict[str, Any]:
+    """Memory dedup on labelled summary pairs: embedding pre-filter + small-model check.
+
+    Stage 1 (local): the highest similarity that keeps >= 95 % of the calibration duplicates.
+    Stage 2 (small model, one call per candidate pair): the production `confirm_duplicates`.
+    Embedding-only (best F1 on calibration) is reported for comparison.
+    """
+    from support_agent.evaluation.memory import choose_dedup_threshold, point, threshold_for_recall
+    from support_agent.memory.consolidation import SameMemory, confirm_duplicates
+
+    settings = get_settings()
+    items = load_jsonl(EVAL_DIR / "memory_pairs.jsonl")
+    emb = embeddings(settings)
+    # as the store scores a new summary (b) against a stored one (a): query vs document
+    docs = np.asarray(await emb.aembed_documents([it["a"] for it in items]), dtype=np.float32)
+    queries = np.asarray([await emb.aembed_query(it["b"]) for it in items], dtype=np.float32)
+    docs /= np.linalg.norm(docs, axis=1, keepdims=True)
+    queries /= np.linalg.norm(queries, axis=1, keepdims=True)
+    scores = [float(s) for s in (docs * queries).sum(axis=1)]
+    labels = [bool(it["duplicate"]) for it in items]
+    cal = [i for i, it in enumerate(items) if it["split"] == "calibration"]
+    tst = [i for i, it in enumerate(items) if it["split"] == "test"]
+
+    def pick(idx: list[int], values: list[Any]) -> list[Any]:
+        return [values[i] for i in idx]
+
+    prefilter = threshold_for_recall(pick(cal, scores), pick(cal, labels), 0.95)
+    emb_only, _ = choose_dedup_threshold(pick(cal, scores), pick(cal, labels))
+    judge = resilient(chat_model(Tier.SMALL).with_structured_output(SameMemory))
+    sem = asyncio.Semaphore(6)
+
+    async def confirmed(i: int) -> bool:
+        if scores[i] < prefilter.threshold:
+            return False
+        async with sem:
+            return await confirm_duplicates(judge, items[i]["b"], [items[i]["a"]]) == [0]
+
+    final = list(await asyncio.gather(*(confirmed(i) for i in range(len(items)))))
+
+    def two_stage(idx: list[int]) -> dict[str, float]:
+        p = point([1.0 if final[i] else 0.0 for i in idx], pick(idx, labels), 0.5)
+        return {"precision": p.precision, "recall": p.recall, "f1": p.f1}
+
+    return {
+        "suite": "memory",
+        "dataset": {"file": "data/eval/memory_pairs.jsonl", "pairs": len(items)},
+        "embedding": embedding_identity(settings),
+        "small_model": describe(settings)["model_small"],
+        "prefilter": prefilter.__dict__,
+        "configured_prefilter": settings.memory_dedup_min_similarity,
+        "prefilter_test": point(pick(tst, scores), pick(tst, labels), prefilter.threshold).__dict__,
+        "embedding_only": emb_only.__dict__,
+        "embedding_only_test": point(
+            pick(tst, scores), pick(tst, labels), emb_only.threshold
+        ).__dict__,
+        "two_stage": {"calibration": two_stage(cal), "test": two_stage(tst)},
+        "llm_calls": sum(1 for s in scores if s >= prefilter.threshold),
+        "scores": {
+            "duplicate": sorted(round(s, 3) for s, y in zip(scores, labels, strict=True) if y),
+            "different": sorted(round(s, 3) for s, y in zip(scores, labels, strict=True) if not y),
+        },
+        "errors": [
+            {"id": it["id"], "split": it["split"], "score": round(sc, 3), "duplicate": y}
+            for it, sc, y, f in zip(items, scores, labels, final, strict=True)
+            if f != y
+        ],
+    }
+
+
+def render_memory(res: dict[str, Any]) -> str:
+    pf, eo, eot = res["prefilter"], res["embedding_only"], res["embedding_only_test"]
+    ts = res["two_stage"]
+
+    def row(name: str, m: dict[str, float]) -> str:
+        return f"| {name} | {m['precision']:.3f} | {m['recall']:.3f} | {m['f1']:.3f} |"
+
+    lines = [
+        "## Long-term memory: merging repeated ticket summaries",
+        "",
+        f"Data set: `{res['dataset']['file']}` ({res['dataset']['pairs']} labelled summary "
+        f"pairs, half calibration, half test). Embeddings `{res['embedding']}`; similarity = "
+        "cosine of the new summary's query embedding and the stored summary's document "
+        "embedding (as the store computes it). Small model: "
+        f"`{res['small_model']}`.",
+        "",
+        f"Stage 1 pre-filter: {pf['threshold']} (highest value keeping >= 95 % of the "
+        f"calibration duplicates; configured: {res['configured_prefilter']}). Stage 2: the small "
+        f"model confirms each candidate ({res['llm_calls']} of {res['dataset']['pairs']} pairs "
+        "needed the call).",
+        "",
+        "| Method | Precision | Recall | F1 |",
+        "|---|---|---|---|",
+        row(f"embedding only, best F1 on calibration ({eo['threshold']}), test", eot),
+        row("**two-stage, test**", ts["test"]),
+        row("two-stage, calibration", ts["calibration"]),
+        "",
+        f"Similarity of duplicates: {res['scores']['duplicate']}",
+        "",
+        f"Similarity of different pairs: {res['scores']['different']}",
+        "",
+        f"Two-stage errors: {res['errors'] or 'none'}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 async def main(
     suite: str,
     rows: list[str],
@@ -728,6 +834,11 @@ async def main(
         data[suite] = res
         render = render_routing if suite == "routing" else render_answers
         data.setdefault("_rendered", {})[suite] = render(res)
+    if suite == "memory":
+        res = await run_memory()
+        res["generated_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+        data["memory"] = res
+        data.setdefault("_rendered", {})["memory"] = render_memory(res)
     if suite == "retrieval":
         settings = get_settings()
         print(f"retrieval suite, model profile {settings.model_profile.value}")
@@ -754,7 +865,7 @@ async def main(
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--suite", choices=["retrieval", "routing", "answers"], required=True)
+    p.add_argument("--suite", choices=["retrieval", "routing", "answers", "memory"], required=True)
     p.add_argument("--rows", default=",".join(ROWS), help="comma-separated ablation rows")
     p.add_argument("--reuse", action="store_true", help="re-score the last recorded run")
     p.add_argument("--skip-languages", default="", help="answers: e.g. 'pl' (budget)")
