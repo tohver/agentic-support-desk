@@ -20,7 +20,8 @@ _SMALLTALK: dict[str, re.Pattern[str]] = {
         r"^((ok(ay)?|great|perfect|super|awesome|cool),? )?"
         r"(thanks?( you)?( so much| a lot| very much)?|thx|ty|cheers|"
         r"danke( schön| sehr)?|vielen dank|dziękuję|dziekuje|dzięki|dzieki|gracias|merci)"
-        r"( for (your|the) help)?[\s!.,]*$"
+        r"( for (your|the) help)?(,? (that|this) (helps|helped|is helpful|was helpful))?"
+        r"[\s!.,]*$"
     ),
     "goodbye": re.compile(
         r"^(bye|goodbye|see you|tschüss|tschuss|ciao|do widzenia|have a (nice|good|great) day)"
@@ -28,7 +29,7 @@ _SMALLTALK: dict[str, re.Pattern[str]] = {
     ),
     # an acknowledgement is only small talk if we did not just ask the customer something
     "acknowledgement": re.compile(
-        r"^(ok(ay)?|got it|cool|great|perfect|alright|all good|sounds good|super)[\s!.,]*$"
+        r"^((ok(ay)?|got it|cool|great|perfect|alright|all good|sounds good|super)[\s!.,]*){1,3}$"
     ),
 }
 
@@ -147,10 +148,19 @@ def detect_smalltalk(text: str, previous_outcome: Outcome | None) -> str | None:
     return None
 
 
+_LETTERS = {"pl": "ąćęłńśźż", "de": "äöüß"}
+
+
 def detect_language(text: str) -> str | None:
     """Cheap stop-word vote; None when unsure (agents then mirror the customer's language)."""
-    words = re.findall(r"[a-zà-ÿąćęłńóśźż]+", text.lower())
+    lowered = text.lower()
+    words = re.findall(r"[a-zà-ÿąćęłńóśźż]+", lowered)
     scores = {lang: sum(w in stop for w in words) for lang, stop in _STOPWORDS.items()}
+    # Letters that only one of the supported languages uses are strong evidence on their own
+    # (short questions often contain a single stop word).
+    for lang, letters in _LETTERS.items():
+        if any(ch in lowered for ch in letters):
+            scores[lang] += 2
     lang, best = max(scores.items(), key=lambda kv: kv[1])
     second = sorted(scores.values())[-2]
     return lang if best >= 2 and best > second else None
