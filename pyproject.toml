@@ -29,6 +29,7 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.1.9",
     "sse-starlette>=3.7.1",
     "tiktoken>=0.14.0",
+    "torch>=2.15",
     "uvicorn[standard]>=0.54.0",
 ]
 
@@ -93,3 +94,13 @@ eval = [
 ui = [
     "streamlit>=1.67.0",
 ]
+
+# CPU-only PyTorch on Linux (Docker, CI): the default PyPI wheel pulls several GB of CUDA libraries
+# that the local re-ranker and embeddings do not need. Windows and macOS wheels are CPU-only anyway.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
