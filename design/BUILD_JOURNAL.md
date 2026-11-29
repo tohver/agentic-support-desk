@@ -5,9 +5,9 @@ decision was made. It is written for someone who is new to AI agents and does no
 technical terms yet. Each term is explained the first time it appears, and there is a short
 glossary at the end.
 
-Status (2026-11-28): milestones M0–M5 are finished. M0–M4 are merged into the main version on
-GitHub; M5 (the agent flow) is waiting for your review as pull request #3. M6 (real prompts and
-calibration) is next.
+Status (2026-11-29): milestones M0–M6 are finished. M0–M5 are merged into the main version on
+GitHub; M6 (measured quality and calibrated decisions) is waiting for your review as a pull request.
+M7 (long-term memory) is next.
 
 ---
 
@@ -335,6 +335,69 @@ Design document: `design/GRAPH.md`; the confirmation decision: ADR-005.
 
 ---
 
+## 8a. Milestone M6: measuring quality and setting the thresholds from data
+
+Goal: replace the guessed numbers from M5 ("how sure must the classifier be", "how relevant must
+the best article be", "when is an answer good enough to send") with numbers chosen on labelled
+data, and measure how good the agent really is.
+
+What was built:
+
+* **Two new test sets.** 185 support tickets with the correct route (99 written by hand for every
+  routing rule, including tricky ones such as a hidden instruction "ignore previous instructions",
+  plus one AI paraphrase each, checked by a second AI call). And 168 knowledge questions: 96 with
+  an answer in the help centre, 32 without, and 40 *hard* ones (partly answerable, built on a false
+  assumption, almost answerable, or needing two articles).
+* **Two halves of each set.** The *calibration* half is used to tune; the *test* half only to
+  report. Tuning and reporting on the same questions would make the results look better than they
+  are.
+* **A groundedness check.** After the answer is written, a small AI checks each sentence against
+  the cited articles.
+* **A confidence model.** A small statistical model (logistic regression) turns measured signals
+  (how well the best article matched, how sure the classifier was, how much of the answer is
+  grounded) into the probability that the answer is right. A judge (the large AI with a fixed
+  checklist) marked every answer right or wrong; those marks are what the model learns from.
+* **`scripts/calibrate.py`** fits the model and chooses every threshold by a written rule, and
+  saves both with the data and the models used in `config/calibration.json`.
+
+What happened on the way:
+
+* **The first run had no wrong answers at all.** Good for the customer, useless for learning when
+  to stop. The 40 hard questions were added for exactly this reason.
+* **Some German and Polish questions found nothing** in the first run. The step that rewrites the
+  question got two conflicting instructions ("return it unchanged" and "write it in English") and
+  kept them untranslated, while the search model only understands English. The instructions were
+  separated and language detection improved; the same questions now find the right article.
+* **The OpenAI budget of the course ran out twice** ($5 per key). With your approval the whole
+  evaluation moved to Claude (Haiku 5.5 for the small steps, Sonnet 5.5 for answers and the judge)
+  and to a free local embedding model. The project's design paid off here: one setting switches
+  the provider. Three small fixes were needed (Claude 5.x refuses a "temperature" setting and a
+  forced tool call; the local model needed its own "query" prompt), and the search quality with the
+  local model is as good as before (Recall@5 1.000).
+* **The planned rule for the answer threshold failed.** It said "block 95 % of the wrong answers".
+  The calibration half had only 3 wrong answers, so the rule blocked all three, and on the test
+  half it sent a third of the correct answers to a person while still letting both wrong test
+  answers through. With your decision it was replaced by a cost rule ("a wrong answer costs as
+  much as 5 unnecessary hand-overs"). Both results are published, because the change was made
+  after seeing the first test result.
+
+Results on the test half: correct route 96.4 %, sent answers faithful to the sources 96.2 %, all
+15 questions without an answer handed to a person. Two targets were missed and explained: a blocked
+customer's "the app says my account is blocked" goes to the account assistant instead of a person
+(one ticket and its paraphrase), and many hard questions are escalated, which lowers "escalation
+precision".
+
+The honest conclusion: the confidence model is better calibrated than the guess, but with today's
+signals it cannot see the remaining errors (an answer that stretches a rule, or answers only part
+of the question). The relevance gate and the AI's own "I can't answer this" flags keep wrong
+answers out. Next steps are recorded as issues: more hard questions, a stricter groundedness
+check, and a "partly answered" flag.
+
+Documents: `design/EVALUATION.md`, ADR-004 (confidence and thresholds), ADR-007 (which model does
+what).
+
+---
+
 ## 9. Mistakes made along the way (and what was learned)
 
 Being honest about mistakes is part of good engineering:
@@ -358,6 +421,11 @@ Being honest about mistakes is part of good engineering:
    the M4 pull request because its base had disappeared. The branch was restored, the pull request
    reopened and pointed at the main version, then merged. Next time the dependent pull request is
    re-pointed *before* the branch is deleted.
+8. **Two evaluation runs were started at the same time** and overwrote each other's report. The
+   reports are now rebuilt from the saved runs, which costs nothing.
+9. **A threshold rule was written before seeing how few wrong answers there would be.** It looked
+   strict and principled, but with three examples it was decided by one. Rules for thresholds now
+   state the trade-off directly (the cost of a wrong answer against the cost of a hand-over).
 
 ---
 
@@ -371,8 +439,8 @@ Being honest about mistakes is part of good engineering:
   description: one sentence on what it adds and one line on how it was checked.
 * **Only you decide when a pull request is merged.** Merges keep the individual commits (no
   "squash"), so the history shows each small, described step.
-* So far: #1 (review of the evaluation questions) and #2 (speed benchmark, ADRs, this journal) are
-  merged; #3 (the agent flow, M5) is open.
+* So far: #1 (review of the evaluation questions), #2 (speed benchmark, ADRs, this journal) and #3
+  (the agent flow, M5) are merged; the M6 pull request is open.
 * Some files stay only on your computer and are never published: the specification (`docs/`), the old
   course code (`solution/`) and `.env` with the API keys.
 
@@ -382,7 +450,6 @@ Being honest about mistakes is part of good engineering:
 
 | Milestone | What it adds |
 |---|---|
-| M6 | Real models, confidence calibration, escalation rules, and quality measurement |
 | M7 | Long-term memory of each customer |
 | M8 | Web API, security, demo chat screen |
 | M9 | Tracing, speed and cost measurement |
@@ -403,6 +470,8 @@ Being honest about mistakes is part of good engineering:
 | Re-ranker | A model that scores (question, text) pairs to reorder search results. |
 | Evaluation set | Test questions with known correct answers, used to measure quality. |
 | Recall@5 / MRR | Measures of how often and how high the correct article appears in results. |
+| Calibration | Making a confidence number mean what it says: of answers at 0.9, about 90 % are right. |
+| Threshold | The value above which the agent acts on its own and below which a person takes over. |
 | Idempotency | Doing the same request twice has the same effect as doing it once. |
 | Migration | A versioned script that changes the database structure. |
 | MCP | Model Context Protocol: a standard way for AI apps to use external tools. |
