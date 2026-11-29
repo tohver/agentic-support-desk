@@ -36,7 +36,7 @@ The M6 evaluation ran on the `anthropic` profile with local embeddings
 ```
 message → preprocess (PII mask, small talk) → classifier ║ context loader ║ query builder
         → supervisor (11 routing rules in code) → knowledge agent | account agent ⇄ tools | escalation
-        → persist (ticket, messages, tags in one transaction)
+        → persist (ticket, messages, tags in one transaction) → memory consolidation (background)
 ```
 
 * **The LLM describes, code decides.** The classifier returns structured fields; routing, priority,
@@ -58,12 +58,13 @@ uv run python scripts/chat.py --customer cus_0002      # interactive; y/n for co
 
 ## Quality and calibration
 
-Measured on held-out test splits of labelled sets (185 routing tickets, 155 knowledge questions
-incl. 40 hard ones), with Claude Haiku 5.5 / Sonnet 5.5:
+Measured on held-out test splits of labelled sets (193 routing tickets, 155 knowledge questions
+incl. 40 hard ones) and 17 multi-turn scenarios, with Claude Haiku 5.5 / Sonnet 5.5:
 
 | | Result | Target |
 |---|---|---|
-| Route accuracy | **0.964** | ≥ 0.90 |
+| Route accuracy | **0.977** | ≥ 0.90 |
+| Multi-turn scenarios | **16/17** (memory 6/6) | |
 | Faithfulness of sent answers | **0.962** | ≥ 0.95 |
 | Unanswerable questions escalated | **15/15** | recall ≥ 0.95 |
 | Escalation recall (routing) | 0.931 | ≥ 0.95: one rule gap, explained |
@@ -77,6 +78,23 @@ and the changed threshold rule: [design/EVALUATION.md](design/EVALUATION.md),
 [ADR-004](design/adr/ADR-004-confidence-calibration.md).
 
 ![reliability diagram](reports/reliability_2026-11-29.png)
+
+## Long-term memory
+
+When a ticket is resolved or escalated, a background step asks the small model for one summary
+and the customer's stated preferences (club, class, time, trainer, contact channel, language) and
+stores them in the LangGraph store on PostgreSQL. Code decides the rest: the newest statement of a
+preference wins, a withdrawn one is deleted, repeated tickets become one memory (an embedding
+pre-filter plus a small-model check: embeddings alone merged "yoga at Kreuzberg" with "yoga at
+Mitte"), personal data is masked, and memories expire (365 / 730 days) or can be erased.
+
+In the conversation suite a preference from an earlier ticket became the agent's search filter in
+2/2 control scenarios with memory and 0/2 without
+([ADR-006](design/adr/ADR-006-long-term-memory.md), [design/EVALUATION.md](design/EVALUATION.md)).
+
+```bash
+uv run python scripts/memory_maintenance.py   # consolidate idle tickets, delete expired memories
+```
 
 ## Account tools and MCP
 
@@ -121,6 +139,7 @@ uv run python scripts/eval.py --suite retrieval   # ablation report in reports/
 uv run python scripts/eval.py --suite routing     # LLM evaluations (paid), then:
 uv run python scripts/eval.py --suite answers
 uv run python scripts/calibrate.py       # fit confidence + thresholds (no API calls)
+uv run python scripts/eval.py --suite conversations  # multi-turn scenarios on a DB copy
 uv run pytest                            # deterministic tests, no API key needed
 uv run python scripts/chat.py            # talk to the agent graph (real models)
 ```
