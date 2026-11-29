@@ -5,9 +5,9 @@ decision was made. It is written for someone who is new to AI agents and does no
 technical terms yet. Each term is explained the first time it appears, and there is a short
 glossary at the end.
 
-Status (2026-11-29): milestones M0–M6 are finished. M0–M5 are merged into the main version on
-GitHub; M6 (measured quality and calibrated decisions) is waiting for your review as a pull request.
-M7 (long-term memory) is next.
+Status (2026-11-29): milestones M0–M7 are finished. M0–M5 are merged into the main version on
+GitHub; M6 (measured quality and calibrated decisions) and M7 (long-term memory) are waiting for
+your review as pull requests. M8 (web API, security, demo screen) is next.
 
 ---
 
@@ -398,6 +398,51 @@ what).
 
 ---
 
+## 8b. Milestone M7: remembering customers
+
+Goal: when a customer comes back weeks later, the assistant should know what matters from earlier
+conversations ("I always train at Kreuzberg") without being flooded with old chat text.
+
+What was built:
+
+* **One memory per ticket, written when the ticket closes.** A small AI reads the finished
+  conversation (with e-mail addresses and phone numbers already hidden) and returns two things: a
+  one-sentence summary and any lasting preferences the customer stated (favourite club, class,
+  time, trainer, contact channel, language). Everything else is decided by the program.
+* **Rules for preferences.** The newest statement wins, even if an older conversation is processed
+  later; "that no longer applies" deletes a preference; a one-off request ("book yoga tomorrow") is
+  not a preference.
+* **No repeats.** If a customer has the same problem twice, both tickets become one memory.
+* **Forgetting.** Memories expire after a year (preferences after two), and everything about a
+  customer can be deleted on request.
+* **Using it.** The account assistant sees the preferences and uses them as defaults: asked for "a
+  yoga class this week", it searches the preferred club first, unless the customer names another.
+* **A conversation test set:** 17 scripted conversations with real AI models, run on a copy of the
+  database so that test cancellations do not change the real data.
+
+What happened on the way:
+
+* **The guessed number for "is this a repeat?" was wrong.** The plan was "two summaries that are
+  85 % similar are the same". Measured on 48 hand-written pairs, real repeats score only 50–73 %,
+  so nothing would ever have been merged. Worse, "yoga at Kreuzberg" and "yoga at Mitte" score as
+  high as true repeats: the similarity measure cannot see that one word. The fix uses two steps: the
+  similarity finds candidates, and a small AI checks each candidate. On the test pairs this was
+  right every time; the similarity alone merged wrong pairs one time in five.
+* **The first test of the memory proved less than it seemed.** Without long-term memory the
+  assistant also knew the customer's favourite club, because it already sees short summaries of
+  the last five tickets. The test now adds five other tickets in between: with memory the
+  assistant used the preference both times, without memory never.
+* **The conversation tests found a routing gap that the M6 tests had missed:** "find me a yoga
+  class this week" was treated as a general question, but the timetable is live data that only the
+  account assistant can search. The classifier instructions were corrected and eight such tickets
+  were added to the routing test set (routing accuracy on the test half: 96.4 % → 97.7 %).
+* **One test still fails, on purpose:** "Can I bring a friend?" does not find the article about
+  guest passes (it says "guest", not "friend"). This is recorded as an issue, not hidden.
+
+Documents: ADR-006 (long-term memory), `design/EVALUATION.md` (memory and conversation results).
+
+---
+
 ## 9. Mistakes made along the way (and what was learned)
 
 Being honest about mistakes is part of good engineering:
@@ -426,6 +471,11 @@ Being honest about mistakes is part of good engineering:
 9. **A threshold rule was written before seeing how few wrong answers there would be.** It looked
    strict and principled, but with three examples it was decided by one. Rules for thresholds now
    state the trade-off directly (the cost of a wrong answer against the cost of a hand-over).
+10. **A threshold was set by intuition (85 % similarity) before measuring.** The measurement showed
+    it would never trigger. Every number is now measured before it is trusted, as the project
+    rules say.
+11. **A test that passes for the wrong reason.** The first memory comparison passed without the
+    memory too. A comparison is only useful if the "without" case can fail.
 
 ---
 
@@ -440,7 +490,7 @@ Being honest about mistakes is part of good engineering:
 * **Only you decide when a pull request is merged.** Merges keep the individual commits (no
   "squash"), so the history shows each small, described step.
 * So far: #1 (review of the evaluation questions), #2 (speed benchmark, ADRs, this journal) and #3
-  (the agent flow, M5) are merged; the M6 pull request is open.
+  (the agent flow, M5) are merged; the M6 and M7 pull requests are open (M7 builds on M6).
 * Some files stay only on your computer and are never published: the specification (`docs/`), the old
   course code (`solution/`) and `.env` with the API keys.
 
@@ -450,7 +500,6 @@ Being honest about mistakes is part of good engineering:
 
 | Milestone | What it adds |
 |---|---|
-| M7 | Long-term memory of each customer |
 | M8 | Web API, security, demo chat screen |
 | M9 | Tracing, speed and cost measurement |
 | M10 | Final polish of the portfolio page |
@@ -472,6 +521,8 @@ Being honest about mistakes is part of good engineering:
 | Recall@5 / MRR | Measures of how often and how high the correct article appears in results. |
 | Calibration | Making a confidence number mean what it says: of answers at 0.9, about 90 % are right. |
 | Threshold | The value above which the agent acts on its own and below which a person takes over. |
+| Long-term memory | What the assistant keeps about a customer between conversations (summaries, preferences). |
+| Consolidation | Turning a finished conversation into a short memory. |
 | Idempotency | Doing the same request twice has the same effect as doing it once. |
 | Migration | A versioned script that changes the database structure. |
 | MCP | Model Context Protocol: a standard way for AI apps to use external tools. |
