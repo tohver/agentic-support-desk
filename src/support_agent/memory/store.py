@@ -8,9 +8,11 @@ Namespaces (02 §5), optionally under a prefix (evaluation runs):
 
 Consolidation runs when a ticket is resolved or escalated (graph node, in the background) or has
 been idle for `memory_idle_hours` (`consolidate_idle`). Re-running it on an unchanged transcript
-costs nothing; a changed transcript replaces the ticket's summary. Two summaries whose cosine
-similarity reaches `memory_dedup_min_similarity` become one memory (the newest text, all ticket
-ids). Retention uses the store's TTL.
+costs nothing; a changed transcript replaces the ticket's summary. A stored summary that the new
+one repeats becomes part of one memory (the newest text, all ticket ids): candidates come from the
+vector index (`memory_dedup_min_similarity`, tuned for recall) and the small model confirms them,
+because embeddings alone cannot tell "yoga at Kreuzberg" from "yoga at Mitte". Retention uses the
+store's TTL.
 """
 
 from __future__ import annotations
@@ -32,7 +34,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from support_agent.config import Settings
 from support_agent.db import models as m
 from support_agent.llm import resilient
-from support_agent.memory.consolidation import TicketMemory, extract_memory, transcript_text
+from support_agent.memory.consolidation import (
+    SameMemory,
+    TicketMemory,
+    confirm_duplicates,
+    extract_memory,
+    transcript_text,
+)
 
 if TYPE_CHECKING:
     from langgraph.store.postgres.aio import AsyncPostgresStore
@@ -94,6 +102,7 @@ class LongTermMemory:
         self.prefix = prefix
         self.background = background
         self._extract = resilient(model.with_structured_output(TicketMemory))
+        self._same = resilient(model.with_structured_output(SameMemory))
         self._tasks: set[asyncio.Task[ConsolidationResult]] = set()
         self._locks: dict[tuple[str, str], asyncio.Lock] = {}
 
@@ -220,9 +229,7 @@ class LongTermMemory:
             old = await self.store.aget(ns, old_key) if old_key else None
             if old is not None and old.value["tickets"] == [ticket_id]:
                 await self.store.adelete(ns, old_key)
-        threshold = self.settings.memory_dedup_min_similarity
-        hits = await self.store.asearch(ns, query=summary, limit=5)
-        dups = [h for h in hits if h.score is not None and h.score >= threshold]
+        dups = await self._duplicates(ns, summary)
         entries = [
             {
                 "text": summary,
@@ -262,6 +269,23 @@ class LongTermMemory:
                     ttl=self._ttl(self.settings.memory_summary_ttl_days),
                 )
         return key, [t for t in tickets if t != ticket_id]
+
+    async def _duplicates(self, ns: tuple[str, ...], summary: str) -> list[Item]:
+        """Two stages: similar stored summaries (embedding pre-filter, tuned for recall), then
+        the small model keeps only true repeats. If that call fails, nothing is merged."""
+        threshold = self.settings.memory_dedup_min_similarity
+        hits = await self.store.asearch(ns, query=summary, limit=5)
+        candidates = [h for h in hits if h.score is not None and h.score >= threshold]
+        if not candidates:
+            return []
+        try:
+            keep = await confirm_duplicates(
+                self._same, summary, [h.value["text"] for h in candidates]
+            )
+        except Exception as exc:
+            log.warning("memory dedup check failed, nothing merged: %r", exc)
+            return []
+        return [candidates[i] for i in keep]
 
     async def _write_preferences(
         self,
