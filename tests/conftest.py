@@ -38,8 +38,8 @@ DB_AVAILABLE = _db_available()
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     skip = pytest.mark.skip(reason="PostgreSQL test database not reachable")
     for item in items:
-        # integration tests and graph tests (real tool services, rolled-back transactions)
-        if {"integration", "graph"} & set(item.nodeid.replace("\\", "/").split("/")):
+        # integration, graph and API tests (real tool services, rolled-back transactions)
+        if {"integration", "graph", "api"} & set(item.nodeid.replace("\\", "/").split("/")):
             item.add_marker(pytest.mark.integration)
             if not DB_AVAILABLE:
                 item.add_marker(skip)

@@ -5,9 +5,8 @@ decision was made. It is written for someone who is new to AI agents and does no
 technical terms yet. Each term is explained the first time it appears, and there is a short
 glossary at the end.
 
-Status (2026-11-29): milestones M0–M7 are finished. M0–M5 are merged into the main version on
-GitHub; M6 (measured quality and calibrated decisions) and M7 (long-term memory) are waiting for
-your review as pull requests. M8 (web API, security, demo screen) is next.
+Status (2026-11-29): milestones M0–M8 are finished and merged into the main version on GitHub.
+M9 (tracing, speed and cost) is next.
 
 ---
 
@@ -47,11 +46,13 @@ them later is expensive.
 | D7 | Where does it run? | On your computer with Docker | Docker starts the database and services with one command, the same way on every machine. A public online demo would cost money and risk leaking the API budget. |
 | D8 | Public repository and licence? | Public on GitHub, MIT licence; the specification folders `docs/` and `solution/` are **not** published | MIT is the standard open licence for portfolios. The specification and the old course code are not portfolio content. |
 
-**Changed later (M6):** the course budget for OpenAI models ran out, so the measurements since M6
-use Anthropic's Claude (Haiku 5.5 for small tasks, Sonnet 5.5 for answers) through the same
-proxy service, and a free embedding model that runs on this computer
+**Changed later (M6):** the course budget for OpenAI models ($5 per key) ran out, so the
+measurements since M6 use Anthropic's Claude (Haiku 5.5 for small tasks, Sonnet 5.5 for answers)
+through the same proxy service, and a free embedding model that runs on this computer
 (`snowflake-arctic-embed-m-v1.5`, also 512 numbers). The OpenAI setup still works; switching back
-is one setting plus re-building the search index.
+is one setting plus re-building the search index. The Claude access has a much larger budget, and
+you decided that measurements are not to be cut down to save money: quality of the evidence comes
+first, and the cost of each run is reported instead.
 
 ---
 
@@ -470,6 +471,61 @@ Documents: ADR-006 (long-term memory), `design/EVALUATION.md` (memory and conver
 
 ---
 
+## 8c. Milestone M8: a web service, its security, and a demo screen
+
+Goal: until now the agent could only be used from a terminal script. A real support channel (a
+website chat, the mobile app) talks to it over the web, so it needs a *web API*: a set of addresses
+that other programs call. It must be safe, because it can change customers' accounts.
+
+What was built:
+
+* **The web API** (FastAPI). A channel opens a ticket, sends messages, and answers "yes" or "no"
+  when the agent wants to change something. It also reports its health and simple statistics
+  (how many messages, how many escalations, how long they took) in the format monitoring tools read.
+* **Live progress.** While the agent works, the API sends small updates ("Understanding your
+  message", "Searching the help centre", "Checking your account") before the final reply. This
+  technique is called *Server-Sent Events*. The reply text itself is not sent word by word yet:
+  the program only decides to send an answer after checking it against the articles, and showing
+  an answer that is then withdrawn would be worse. Whether a faster first impression is worth it is
+  measured in M9.
+* **Security, each point with an automatic test:**
+  * who the customer is comes only from a signed login token; a missing, forged, expired or
+    wrongly addressed token is refused, and a request cannot name a different customer;
+  * another customer's ticket looks exactly like a ticket that does not exist;
+  * a "yes" must answer the action that is actually waiting, and expires after 15 minutes (then
+    nothing happens);
+  * each customer may send a limited number of requests per minute, and messages have a maximum
+    length;
+  * a message sent twice (for example after a network error) is not processed twice;
+  * e-mail addresses, phone numbers and card numbers are masked in every log line.
+* **A demo screen** (Streamlit): pick a demo customer, chat, watch the progress, press "Yes" or
+  "No" for actions, and see in a side panel *why* the agent did what it did: the route, the
+  reason, the confidence, the articles used, the account tools used, and the team for escalations.
+* **Docker:** `docker compose up --build` starts the database, prepares it (structure, demo data,
+  search index), and starts the API and the demo screen. The image contains the small local AI
+  models, so it starts without downloads.
+
+How it was checked: 18 automatic API tests (no AI needed); then the real server with the real AI
+models on a copy of the database (answer with live progress, cancellation with confirmation,
+another customer refused); the demo screen was driven by Streamlit's test tool against that
+server; finally the README's command-line demo ran against the Docker setup. All test tickets
+and memories were deleted afterwards.
+
+What happened on the way:
+
+* **The server did not start on Windows.** The web server creates its own "event loop" (the part
+  that juggles many waiting tasks) of a type the database driver cannot use on Windows, and it
+  ignored the setting the project uses elsewhere. The fix is a small start command
+  (`python -m support_agent.api`) that chooses a compatible loop on every system.
+* **The Docker image would have contained several GB of graphics-card libraries.** The standard
+  Linux package of PyTorch (used by the local search models) includes NVIDIA GPU support. The
+  project now takes the CPU-only package on Linux. The image is still 4 GB, mostly PyTorch and the
+  two local models; making it smaller is listed for the final milestone.
+
+Documents: `design/API.md` (endpoints, streaming format, security table).
+
+---
+
 ## 9. Mistakes made along the way (and what was learned)
 
 Being honest about mistakes is part of good engineering:
@@ -519,10 +575,11 @@ Being honest about mistakes is part of good engineering:
   description: one sentence on what it adds and one line on how it was checked.
 * **Only you decide when a pull request is merged.** Merges keep the individual commits (no
   "squash"), so the history shows each small, described step.
-* So far: #1 (review of the evaluation questions), #2 (speed benchmark, ADRs, this journal) and #3
-  (the agent flow, M5) are merged. #4 (M6, quality and calibration) and #5 (M7, long-term memory)
-  are open. #5 is built on top of #4, so after #4 is merged, #5 is pointed at the main version
-  *before* the #4 branch is deleted (the lesson from mistake 7).
+* So far all pull requests are merged: #1 (review of the evaluation questions), #2 (speed
+  benchmark, ADRs, this journal), #3 (the agent flow, M5), #4 (M6, quality and calibration), #5
+  (M7, long-term memory) and #6 (M8, web API and demo). #4–#6 were built on top of each other, so
+  after each merge the next pull request was pointed at the main version *before* the merged
+  branch was deleted (the lesson from mistake 7).
 * Some files stay only on your computer and are never published: the specification (`docs/`), the old
   course code (`solution/`) and `.env` with the API keys.
 
@@ -532,8 +589,7 @@ Being honest about mistakes is part of good engineering:
 
 | Milestone | What it adds |
 |---|---|
-| M8 | Web API, security, demo chat screen |
-| M9 | Tracing, speed and cost measurement |
+| M9 | Tracing (Langfuse), time per step and per route, cost per ticket from measured token use, caches, and the open speed and quality issues (keyword search at scale, streaming the first words, the "friend/guest" search gap, a stricter groundedness check) |
 | M10 | Final polish of the portfolio page |
 
 ---
@@ -573,3 +629,6 @@ Being honest about mistakes is part of good engineering:
 | Pull request (PR) | A request on GitHub to add a branch to the main version, where it can be reviewed first. |
 | Smoke test | A quick run with the real system to see that nothing obvious is broken. |
 | Fake model | A stand-in for the AI that returns scripted answers, so tests are free and repeatable. |
+| API | A set of web addresses other programs call to use a service. |
+| Server-Sent Events (SSE) | A way for a server to send a stream of small updates over one web request. |
+| Rate limit | The maximum number of requests one user may send in a time window. |
