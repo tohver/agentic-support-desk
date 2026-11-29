@@ -50,6 +50,10 @@ def test_redact(text: str, expected: str) -> None:
         ("Bye", None, "goodbye"),
         ("ok", Outcome.RESOLVED, "acknowledgement"),
         ("ok", Outcome.NEEDS_INFO, None),  # may answer our question
+        ("Thank you, that helps.", None, "thanks"),
+        ("ok great", Outcome.RESOLVED, "acknowledgement"),
+        ("ok great", Outcome.NEEDS_INFO, None),
+        ("ok, that is not what I asked", None, None),
         ("Hi, I want to cancel my membership", None, None),
         ("thanks, but how do I freeze my membership for two months?", None, None),
     ],
@@ -69,6 +73,8 @@ def test_smalltalk_templates_fall_back_to_english() -> None:
         ("How do I freeze my membership and what does it cost?", "en"),
         ("Wie kann ich meine Mitgliedschaft pausieren und ist das kostenlos?", "de"),
         ("Jak mogę zamrozić członkostwo i czy to jest płatne?", "pl"),
+        ("Gdzie w aplikacji można pobrać kopię danych?", "pl"),  # one stop word, but "ż"
+        ("Größe der Schließfächer?", "de"),
         ("ok", None),
     ],
 )
