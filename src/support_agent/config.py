@@ -116,10 +116,11 @@ class Settings(BaseSettings):
     memory_recall_limit: int = 3  # ticket summaries per turn (all preferences are recalled)
     memory_summary_ttl_days: int = 365  # retention, counted from the last write
     memory_preference_ttl_days: int = 730
-    # Cosine similarity above which two ticket summaries are one memory. Chosen on
-    # data/eval/memory_pairs.jsonl (scripts/eval.py --suite memory); re-check after an
-    # embedding change.
-    memory_dedup_min_similarity: float = 0.85
+    # Pre-filter for merging repeated ticket summaries: stored summaries at least this similar
+    # are shown to the small model, which confirms true repeats. Chosen on
+    # data/eval/memory_pairs.jsonl to keep >= 95 % of the duplicates (scripts/eval.py --suite
+    # memory); depends on the embedding model, re-check after a change.
+    memory_dedup_min_similarity: float = 0.50
     memory_idle_hours: int = 24  # open tickets without activity this long are consolidated
 
     # --- service --------------------------------------------------------------------------

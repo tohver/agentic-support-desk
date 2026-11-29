@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from support_agent.graph.nodes.escalation import HandoffNote
 from support_agent.graph.nodes.knowledge import KnowledgeAnswer
 from support_agent.graph.state import IssueType, TicketClassification
-from support_agent.memory.consolidation import TicketMemory
+from support_agent.memory.consolidation import SameMemory, TicketMemory
 from support_agent.rag.grounding import GroundingCheck, SentenceVerdict
 from support_agent.rag.query import StandaloneQuestion
 from support_agent.rag.retrieval import ContextBlock, RetrievalResult, RetrievedChunk
@@ -82,6 +82,7 @@ class Brain:
         self.agent_steps: deque[Step] = deque()
         # long-term memory extraction: queued results, then a generic summary
         self.memories: deque[TicketMemory | Exception] = deque()
+        self.same: deque[SameMemory | Exception] = deque()  # dedup confirmations (default: none)
         self.calls: list[tuple[str, list[BaseMessage]]] = []  # (bound tool/schema, messages)
 
     def called(self, name: str) -> int:
@@ -110,6 +111,8 @@ class Brain:
                 if self.memories
                 else TicketMemory(summary="The customer asked a question and got an answer.")
             )
+        elif name == "SameMemory":
+            value = self.same.popleft() if self.same else SameMemory()
         elif name == "StandaloneQuestion":
             prompt = str(messages[-1].content)
             last = prompt.rsplit("<message>", 1)[-1].split("</message>", 1)[0]
