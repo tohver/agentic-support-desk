@@ -70,6 +70,7 @@ class ListBookingsArgs(BaseModel):
 class SearchClassesArgs(BaseModel):
     title: str | None = Field(None, description="part of the class name, e.g. 'yoga'")
     city: str | None = Field(None, description="club city, e.g. 'Berlin'")
+    club: str | None = Field(None, description="part of the club name, e.g. 'Kreuzberg'")
     on_date: date | None = Field(None, description="ISO date to search on")
 
 
@@ -109,9 +110,14 @@ def build_customer_tools(services: CustomerServices, ticket_id: str) -> list[Bas
         return _dump(await services.list_bookings(include_past=include_past))
 
     async def search_classes(
-        title: str | None = None, city: str | None = None, on_date: date | None = None
+        title: str | None = None,
+        city: str | None = None,
+        on_date: date | None = None,
+        club: str | None = None,
     ) -> str:
-        return _dump(await services.search_classes(title=title, city=city, on_date=on_date))
+        return _dump(
+            await services.search_classes(title=title, city=city, on_date=on_date, club=club)
+        )
 
     async def list_payments() -> str:
         return _dump(await services.list_payments())

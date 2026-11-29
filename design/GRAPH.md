@@ -30,7 +30,8 @@ flowchart TD
     AA --> SAVE
     SMALL --> SAVE
     ESC --> SAVE
-    SAVE --> END([reply])
+    SAVE --> MEM[memory_consolidation<br/>closed tickets → long-term memory, background]
+    MEM --> END([reply])
 ```
 
 Dotted edges are hand-offs back to the supervisor: allowed **once** per message, a second hand-off
@@ -126,12 +127,14 @@ See [ADR-005](adr/ADR-005-human-in-the-loop.md).
 | the same failing tool call repeated in a message | not executed again, escalate |
 | hand-off twice in one message | escalate |
 | hand-off note LLM fails | template note (the hand-off never fails) |
+| account model answers with text instead of a tool call | one reminder, then escalate |
+| memory consolidation fails | logged; the reply is unaffected (it runs in the background) |
 
 ## Tests (no API key)
 
 `tests/graph/` runs the real graph with a scripted `BaseChatModel` (structured outputs and tool calls
 go through LangChain's own parsing), a stub knowledge search and the real tool services on a
-rolled-back database. 37 graph tests cover every route, each supervisor escalation rule, re-routing
+rolled-back database. 40 graph tests cover every route, each supervisor escalation rule, re-routing
 (once, then escalate), interrupt → approve / decline, injected text, the tool-escalation flag
 overriding the model, the tool-loop limit, repeated failures, follow-ups that reuse earlier ids, PII
 masking, ticket ownership, unsupported answers, the calibrated threshold and translation for
