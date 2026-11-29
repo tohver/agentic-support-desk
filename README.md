@@ -23,10 +23,13 @@ One variable selects how models are reached; all clients are built in `src/suppo
 |---|---|---|
 | `vocareum` (default) | `https://openai.vocareum.com/v1` (OpenAI-compatible proxy) | `VOCAREUM_API_KEY` |
 | `openai` | OpenAI API (optional `OPENAI_BASE_URL`) | `OPENAI_API_KEY` |
-| `anthropic` | Anthropic API for chat; embeddings via OpenAI key or local model | `ANTHROPIC_API_KEY` |
+| `anthropic` | Anthropic API (optional `ANTHROPIC_BASE_URL`) for chat; embeddings via OpenAI key or local model | `ANTHROPIC_API_KEY` |
 
 Any tier can point at another provider: `MODEL_LARGE=anthropic:claude-sonnet-5-5`.
-Defaults: small `gpt-5.4-mini`, large `gpt-5.5`, embeddings `text-embedding-3-small` @ 512 dims.
+Defaults: small `gpt-5.4-mini` / `claude-haiku-5-5`, large `gpt-5.5` / `claude-sonnet-5-5`;
+embeddings `text-embedding-3-small` or the local `snowflake-arctic-embed-m-v1.5`, both at 512 dims.
+The M6 evaluation ran on the `anthropic` profile with local embeddings
+([ADR-007](design/adr/ADR-007-model-tiering.md)).
 
 ## Agent graph
 
@@ -43,8 +46,8 @@ message → preprocess (PII mask, small talk) → classifier ║ context loader 
   fee), and the thread resumes in any process, also after a restart (PostgreSQL checkpointer).
 * **Bounded.** One hand-off between specialists, a tool-round limit, repeated-failure detection, and
   an evidence gate that escalates without calling the answer model when nothing relevant is found.
-* **Tested without an API key.** 31 graph tests run the real graph with scripted models; 82 unit
-  tests cover the rules and helpers.
+* **Tested without an API key.** 37 graph tests run the real graph with scripted models; 140 unit
+  and 74 integration tests cover the rules, helpers, tools and database.
 
 Design, rules and failure handling: [design/GRAPH.md](design/GRAPH.md),
 [ADR-005](design/adr/ADR-005-human-in-the-loop.md). Try it in the terminal:
@@ -52,6 +55,28 @@ Design, rules and failure handling: [design/GRAPH.md](design/GRAPH.md),
 ```bash
 uv run python scripts/chat.py --customer cus_0002      # interactive; y/n for confirmations
 ```
+
+## Quality and calibration
+
+Measured on held-out test splits of labelled sets (185 routing tickets, 155 knowledge questions
+incl. 40 hard ones), with Claude Haiku 5.5 / Sonnet 5.5:
+
+| | Result | Target |
+|---|---|---|
+| Route accuracy | **0.964** | ≥ 0.90 |
+| Faithfulness of sent answers | **0.962** | ≥ 0.95 |
+| Unanswerable questions escalated | **15/15** | recall ≥ 0.95 |
+| Escalation recall (routing) | 0.931 | ≥ 0.95: one rule gap, explained |
+| Confidence calibration (ECE) | 0.078 (uncalibrated: 0.108) | |
+
+Answer / escalate decisions use a logistic model over measured signals and thresholds chosen on a
+separate calibration split, each with a written rule (`config/calibration.json`). The evaluation
+also shows its limits: with only 3 wrong answers to learn from, the confidence threshold catches
+none of the remaining errors; the evidence gate and the answer flags do the work. Details, misses
+and the changed threshold rule: [design/EVALUATION.md](design/EVALUATION.md),
+[ADR-004](design/adr/ADR-004-confidence-calibration.md).
+
+![reliability diagram](reports/reliability_2026-11-29.png)
 
 ## Account tools and MCP
 
@@ -71,8 +96,9 @@ in the same transaction.
 
 Hybrid search in PostgreSQL (HNSW over 512-d halfvec + full-text), Reciprocal Rank Fusion, a CPU
 cross-encoder re-ranker and contextual chunk headers. On 224 labelled, human-reviewed queries:
-**Recall@5 0.996, MRR 0.960**, ~0.4 s search latency (re-ranking dominates). Ablation, analysis and limitations:
-[design/RAG.md](design/RAG.md).
+**Recall@5 0.996, MRR 0.960** with OpenAI embeddings, **1.000 / 0.963** with the local
+`snowflake-arctic-embed-m-v1.5` (with query rewrite), ~0.4 s search latency (re-ranking dominates).
+Ablation, analysis and limitations: [design/RAG.md](design/RAG.md).
 
 Scale: an [ANN benchmark](reports/ann_benchmark_2026-11-28.md) (10k–1M vectors) shows HNSW at
 recall 0.99 in 1.4 ms at 100k vectors (12× faster than exact search) and the settings needed at 1M
@@ -92,6 +118,9 @@ uv run alembic upgrade head              # schemas app + kb
 uv run python scripts/seed_db.py         # load committed synthetic data (idempotent)
 uv run python scripts/ingest.py          # chunk + embed + index the knowledge base (incremental)
 uv run python scripts/eval.py --suite retrieval   # ablation report in reports/
+uv run python scripts/eval.py --suite routing     # LLM evaluations (paid), then:
+uv run python scripts/eval.py --suite answers
+uv run python scripts/calibrate.py       # fit confidence + thresholds (no API calls)
 uv run pytest                            # deterministic tests, no API key needed
 uv run python scripts/chat.py            # talk to the agent graph (real models)
 ```
