@@ -6,14 +6,13 @@ re-ranking and calibrated confidence), performs account operations through custo
 human-in-the-loop confirmation, or escalates with a structured hand-off, and remembers customers
 across sessions.
 
-> Work in progress: milestone status is tracked in the project's progress log. Results, diagrams and
-> the demo will be added as milestones complete.
+> Work in progress (M0–M8 done): observability, performance and the final polish are next.
 
 ## Stack
 
 Python 3.14 · LangGraph 1.2 · LangChain 1.5 · PostgreSQL 18 + pgvector 0.8 (HNSW, full-text search,
 checkpointer, memory store) · SQLAlchemy 2.1 + Alembic · FastAPI · FastMCP 4 · sentence-transformers
-cross-encoder · Langfuse · Streamlit · uv, ruff, mypy (strict), pytest.
+cross-encoder · Langfuse · Streamlit · Docker Compose · uv, ruff, mypy (strict), pytest.
 
 ## Model connection profiles
 
@@ -46,8 +45,8 @@ message → preprocess (PII mask, small talk) → classifier ║ context loader 
   fee), and the thread resumes in any process, also after a restart (PostgreSQL checkpointer).
 * **Bounded.** One hand-off between specialists, a tool-round limit, repeated-failure detection, and
   an evidence gate that escalates without calling the answer model when nothing relevant is found.
-* **Tested without an API key.** 37 graph tests run the real graph with scripted models; 140 unit
-  and 74 integration tests cover the rules, helpers, tools and database.
+* **Tested without an API key.** 40 graph tests run the real graph with scripted models; 151 unit,
+  90 integration and 18 API tests (including security cases) cover the rest.
 
 Design, rules and failure handling: [design/GRAPH.md](design/GRAPH.md),
 [ADR-005](design/adr/ADR-005-human-in-the-loop.md). Try it in the terminal:
@@ -125,7 +124,32 @@ query does not yet scale to 100k chunks (tracked, with a measured fix).
 
 ![recall vs latency](reports/ann/recall_latency_2026-11-28.png)
 
-## Quick start
+## API and demo UI
+
+FastAPI with JWT customer identity, Server-Sent Events (progress per agent step, then the result),
+confirmation of account actions, per-customer rate limiting, Prometheus metrics and a Streamlit demo
+whose side panel shows the route, the reason, the sources and the tools behind each reply.
+Endpoints, the SSE format and the security tests: [design/API.md](design/API.md).
+
+```bash
+cp .env.example .env          # one model profile (MODEL_PROFILE, key); EMBEDDING_PROFILE=local
+docker compose up --build     # database, setup (migrations, seed, index), API :8000, UI :8501
+```
+
+Manual demo with `curl` (bash; API on port 8000):
+
+```bash
+TOKEN=$(uv run python scripts/issue_token.py cus_0002)      # what a channel adapter would issue
+H="Authorization: Bearer $TOKEN"
+T=$(curl -s -X POST localhost:8000/tickets -H "$H" -H 'Content-Type: application/json' -d '{}'     | python -c "import sys, json; print(json.load(sys.stdin)['ticket_id'])")
+curl -N -X POST localhost:8000/tickets/$T/messages -H "$H" -H 'Accept: text/event-stream'      -H 'Content-Type: application/json' -d '{"text": "How much does it cost to freeze my membership?"}'
+curl -s -X POST localhost:8000/tickets/$T/messages -H "$H" -H 'Content-Type: application/json'      -d '{"text": "Please cancel my next class."}'          # outcome: awaiting_confirmation
+curl -s -X POST localhost:8000/tickets/$T/confirm -H "$H" -H 'Content-Type: application/json'      -d '{"approved": true}'                                  # resolved, booking cancelled
+curl -s localhost:8000/tickets/$T -H "Authorization: Bearer $(uv run python scripts/issue_token.py cus_0001)"
+                                                              # another customer: 404
+```
+
+## Quick start (development)
 
 ```bash
 cp .env.example .env                     # fill in one profile
@@ -142,6 +166,8 @@ uv run python scripts/calibrate.py       # fit confidence + thresholds (no API c
 uv run python scripts/eval.py --suite conversations  # multi-turn scenarios on a DB copy
 uv run pytest                            # deterministic tests, no API key needed
 uv run python scripts/chat.py            # talk to the agent graph (real models)
+uv run python -m support_agent.api       # API on :8000 (docs at /docs)
+uv run --group ui streamlit run ui/app.py   # demo UI on :8501
 ```
 
 ## License
