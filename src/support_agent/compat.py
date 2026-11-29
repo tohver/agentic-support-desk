@@ -30,3 +30,12 @@ def use_selector_loop_policy() -> None:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", DeprecationWarning)
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())  # type: ignore[attr-defined,unused-ignore]
+
+
+def uvicorn_loop() -> asyncio.AbstractEventLoop:
+    """Loop factory for uvicorn (`--loop support_agent.compat:uvicorn_loop`).
+
+    uvicorn creates its own loop and ignores the event-loop policy; on Windows its default is the
+    Proactor loop, which psycopg's async mode cannot use.
+    """
+    return asyncio.SelectorEventLoop() if IS_WINDOWS else asyncio.new_event_loop()
