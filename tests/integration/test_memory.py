@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from support_agent.config import EmbeddingProfile, Settings
 from support_agent.db import models as m
 from support_agent.memory import LongTermMemory, PreferenceKey, StatedPreference, TicketMemory
+from support_agent.memory.consolidation import SameMemory
 from support_agent.memory.store import (
     MEMORIES,
     PREFERENCES,
@@ -162,6 +163,7 @@ async def test_similar_summaries_of_two_tickets_become_one_memory(
     brain.memories.extend(
         [TicketMemory(summary=LOGIN), TicketMemory(summary=LOGIN), TicketMemory(summary=FREEZE)]
     )
+    brain.same.append(SameMemory(duplicates=[1]))  # the small model confirms the repeat
     await memory.consolidate(first)
     merged = await memory.consolidate(second)
     await memory.consolidate(other)
@@ -170,6 +172,33 @@ async def test_similar_summaries_of_two_tickets_become_one_memory(
     stored = {str(s["ticket_id"]): s for s in summaries(memory)}
     assert set(stored) == {second, other}
     assert stored[second]["tickets"] == sorted([first, second])
+
+
+async def test_similar_but_unconfirmed_summaries_stay_separate(
+    sf: SF, memory: LongTermMemory, brain: Brain
+) -> None:
+    yoga_kreuzberg = "The customer booked Yoga Flow at Kreuzberg for Saturday morning."
+    yoga_mitte = "The customer booked Yoga Flow at Mitte for Saturday morning."
+    first = await add_ticket(sf, at=T0)
+    second = await add_ticket(sf, at=T0 + timedelta(days=7))
+    brain.memories.extend([TicketMemory(summary=yoga_kreuzberg), TicketMemory(summary=yoga_mitte)])
+    await memory.consolidate(first)
+    result = await memory.consolidate(second)  # a candidate, but the model says "different"
+    assert brain.called("SameMemory") == 1
+    assert result.merged == []
+    assert len(summaries(memory)) == 2
+
+
+async def test_failed_dedup_check_merges_nothing(
+    sf: SF, memory: LongTermMemory, brain: Brain
+) -> None:
+    first = await add_ticket(sf, at=T0)
+    second = await add_ticket(sf, at=T0 + timedelta(days=7))
+    brain.memories.extend([TicketMemory(summary=LOGIN), TicketMemory(summary=LOGIN)])
+    brain.same.append(RuntimeError("model down"))
+    await memory.consolidate(first)
+    assert (await memory.consolidate(second)).merged == []
+    assert len(summaries(memory)) == 2
 
 
 async def test_older_ticket_consolidated_later_does_not_override_a_newer_preference(
