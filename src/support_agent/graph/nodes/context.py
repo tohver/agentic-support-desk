@@ -1,4 +1,4 @@
-"""context_loader (no LLM) and query_builder (small model only for follow-ups).
+"""context_loader (no LLM) and query_builder (small model for follow-ups and translation).
 
 Both run in parallel with the classifier.
 """
@@ -15,7 +15,7 @@ from support_agent.graph.common import log_decision, transcript, turn_of
 from support_agent.graph.deps import GraphDeps, NodeFn
 from support_agent.graph.state import CustomerContext, GraphState, TicketInfo
 from support_agent.llm import resilient
-from support_agent.rag.query import StandaloneQuestion, standalone_question
+from support_agent.rag.query import StandaloneQuestion, needs_rewrite, standalone_question
 from support_agent.tools.services import CustomerServices
 
 RECENT_TICKETS = 5
@@ -110,9 +110,13 @@ def build_query_builder(deps: GraphDeps) -> NodeFn:
         turn = turn_of(state)
         history = transcript(state["messages"], max_turns=3)
         query = turn.text
-        if history:
+        kb_language = deps.settings.kb_language
+        if needs_rewrite(history, turn.language, kb_language):
+            translate = kb_language if turn.language not in (None, kb_language) else None
             try:
-                query = await standalone_question(rewriter, history, turn.text)
+                query = await standalone_question(
+                    rewriter, history, turn.text, translate_to=translate
+                )
             except Exception as exc:  # the raw message is a usable fallback
                 log_decision(state, "query_builder", "rewrite_failed", error=repr(exc)[:300])
         try:

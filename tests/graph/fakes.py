@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from support_agent.graph.nodes.escalation import HandoffNote
 from support_agent.graph.nodes.knowledge import KnowledgeAnswer
 from support_agent.graph.state import IssueType, TicketClassification
+from support_agent.rag.grounding import GroundingCheck, SentenceVerdict
 from support_agent.rag.query import StandaloneQuestion
 from support_agent.rag.retrieval import ContextBlock, RetrievalResult, RetrievedChunk
 
@@ -76,6 +77,7 @@ class Brain:
             summary="Customer needs help from a specialist.", next_step="Call the customer."
         )
         self.rewrite: Callable[[str], str] = lambda q: q
+        self.unsupported_sentences: set[int] = set()  # groundedness check verdicts
         self.agent_steps: deque[Step] = deque()
         self.calls: list[tuple[str, list[BaseMessage]]] = []  # (bound tool/schema, messages)
 
@@ -90,6 +92,15 @@ class Brain:
             value = self.answers.popleft() if self.answers else self.default_answer
         elif name == "HandoffNote":
             value = self.note
+        elif name == "GroundingCheck":
+            prompt = str(messages[-1].content)
+            n = prompt.split("Answer sentences:", 1)[1].count("\n")
+            value = GroundingCheck(
+                verdicts=[
+                    SentenceVerdict(n=i, supported=i not in self.unsupported_sentences)
+                    for i in range(1, n + 1)
+                ]
+            )
         elif name == "StandaloneQuestion":
             prompt = str(messages[-1].content)
             last = prompt.rsplit("<message>", 1)[-1].split("</message>", 1)[0]
