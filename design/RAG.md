@@ -91,6 +91,10 @@ runs (Recall@5 0.996–1.000, MRR 0.960–0.961) because the follow-up rewrite i
   dense query went from 52 ms to 11 ms on Docker/Windows with an identical top-30.
 * Full-text search uses OR semantics over stemmed lexemes; `websearch_to_tsquery` (AND) matched almost
   nothing for natural-language questions.
+* Since M9 the full-text query keeps only the rarest ≤ 4 query lexemes (document frequency ≤ 5 %,
+  from `kb.lexeme_stats`): p95 at 100k chunks 1.9 s → 68 ms, the same Recall@5 / MRR after
+  re-ranking (0.996 / 0.959 vs 0.996 / 0.957). The search also starts speculatively in the query
+  builder, in parallel with the classifier ([design/PERFORMANCE.md](PERFORMANCE.md)).
 * Latencies were measured on an otherwise idle machine; an earlier run overlapping with another job
   was discarded.
 * HNSW vs exact search at scale (10k–1M vectors) is measured in the
