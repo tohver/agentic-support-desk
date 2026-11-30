@@ -111,7 +111,7 @@ def build_query_builder(deps: GraphDeps) -> NodeFn:
         history = transcript(state["messages"], max_turns=3)
         query = turn.text
         kb_language = deps.settings.kb_language
-        if needs_rewrite(history, turn.language, kb_language):
+        if needs_rewrite(history, turn.language, kb_language, turn.text):
             translate = kb_language if turn.language not in (None, kb_language) else None
             try:
                 query = await standalone_question(
