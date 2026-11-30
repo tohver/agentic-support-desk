@@ -16,6 +16,7 @@ from langchain_core.language_models import BaseChatModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from support_agent.config import Settings, Tier
+from support_agent.rag.answer_cache import AnswerCache
 from support_agent.rag.confidence import Calibration, load_calibration
 from support_agent.rag.retrieval import RetrievalResult
 
@@ -31,6 +32,10 @@ class NodeFn(Protocol):
 
 class KnowledgeSearch(Protocol):
     async def embed_query(self, query: str) -> list[float]: ...
+
+    async def kb_version(self) -> int: ...
+
+    def prefetch(self, query: str, *, query_embedding: list[float] | None = None) -> None: ...
 
     async def retrieve(
         self, query: str, *, query_embedding: list[float] | None = None
@@ -69,6 +74,7 @@ class GraphDeps:
     now: Callable[[], datetime] = utcnow
     memory: Memory = field(default_factory=NoMemory)
     calibration: Calibration = field(default_factory=Calibration.provisional)
+    answer_cache: AnswerCache | None = None  # semantic cache of generic KB answers (M9)
 
     @classmethod
     def from_settings(
@@ -94,6 +100,13 @@ class GraphDeps:
             knowledge=retriever,
             session_factory=session_factory,
             calibration=calibration_for(settings, reranker.name),
+            answer_cache=AnswerCache(
+                settings.answer_cache_min_similarity,
+                settings.answer_cache_ttl_s,
+                settings.answer_cache_size,
+            )
+            if settings.answer_cache_enabled
+            else None,
         )
 
 
