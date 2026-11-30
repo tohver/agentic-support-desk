@@ -144,7 +144,7 @@ uv run uvicorn support_agent.api.main:app --reload
 7. Async I/O; independent steps run in parallel.
 8. Each state field has one meaning; outcomes are explicit enums.
 9. Default tests never call a real LLM or embedding API (use fakes); LLM evaluation is separate.
-10. Small commits per logical change; conventional commit messages.
+10. Small commits per logical change; the message is an imperative verb and a few words (e.g. "Add guest pass questions"), no type prefix and no milestone names.
 
 ## Definition of done (per milestone)
 
