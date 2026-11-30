@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables (and `.env`).
 
-Only `support_agent.llm` may read API keys and base URLs from these settings.
+Only `support_agent.llm` may read model API keys and base URLs from these settings (the optional
+Langfuse keys are read by `support_agent.observability.tracing`).
 """
 
 from __future__ import annotations
@@ -131,8 +132,22 @@ class Settings(BaseSettings):
     max_message_chars: int = 4000
     confirmation_ttl_minutes: int = 15  # a pending yes/no older than this is declined
     log_level: str = "INFO"
+    log_format: Literal["json", "text"] = "json"
 
-    # --- tracing --------------------------------------------------------------------------
+    # --- performance (M9) -----------------------------------------------------------------
+    # Provider prompt caching (Claude: a cache breakpoint after the static system prompt, and a
+    # moving one in the account agent's tool loop). OpenAI caches long prefixes automatically.
+    prompt_cache: bool = True
+    # Start the knowledge search in the query builder, in parallel with the classifier.
+    retrieval_prefetch: bool = True
+    # Semantic answer cache for generic knowledge answers (first message of a ticket only, never
+    # personalised or account answers). 0.97 = near-identical questions; see design/PERFORMANCE.md.
+    answer_cache_enabled: bool = True
+    answer_cache_min_similarity: float = 0.97
+    answer_cache_ttl_s: float = 3600.0
+    answer_cache_size: int = 1000
+
+    # --- tracing (Langfuse keys are read only by support_agent.observability.tracing) ------
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_host: str | None = Field(default=None, alias="LANGFUSE_HOST")

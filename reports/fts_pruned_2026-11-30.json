@@ -1,0 +1,12 @@
+{
+  "what": "Full-text search at 100k chunks (scripts/benchmark_ann.py fts_benchmark, production pruning SQL: lexemes absent from the index skipped), 231 queries of data/eval/retrieval.jsonl",
+  "rows": 100000,
+  "full_or_query": {"p50_ms": 620.7, "p95_ms": 1942.4, "no_match": 1},
+  "pruned": [
+    {"max_df_share": 0.05, "max_terms": 4, "p50_ms": 25.4, "p95_ms": 67.8, "no_match": 18, "chosen": true},
+    {"max_df_share": 0.05, "max_terms": 6, "p50_ms": 25.7, "p95_ms": 113.1, "no_match": 18},
+    {"max_df_share": 0.10, "max_terms": 4, "p50_ms": 45.2, "p95_ms": 112.5, "no_match": 5}
+  ],
+  "lexeme_stats_build_s": 0.42,
+  "quality_at_261_chunks": "reports/eval_2026-11-30.md: hybrid + rerank Recall@5 0.996 / MRR 0.959 pruned vs 0.996 / 0.957 every lexeme; without rerank hybrid Recall@5 0.973 vs 0.987"
+}

@@ -30,6 +30,7 @@ from support_agent.graph.state import (
     Route,
 )
 from support_agent.llm import resilient
+from support_agent.rag.answer_cache import cacheable_text
 from support_agent.rag.confidence import ConfidenceFeatures
 from support_agent.rag.grounding import GroundingCheck, GroundingResult, check_groundedness
 from support_agent.rag.retrieval import ContextBlock, RetrievalResult
@@ -239,18 +240,68 @@ class KnowledgePipeline:
         )
 
 
+def _answer_patch(
+    reply: str, outcome: Outcome, citations: list[Citation], extra: dict[str, Any]
+) -> dict[str, Any]:
+    return {
+        "messages": [AIMessage(content=reply, name="knowledge")],
+        "turn": extra
+        | {
+            "citations": citations,
+            "reply": reply,
+            "handled_by": Route.KNOWLEDGE,
+            "outcome": outcome,
+        },
+    }
+
+
 def build_knowledge_agent(deps: GraphDeps) -> NodeFn:
     pipeline = KnowledgePipeline(deps)
+    cache = deps.answer_cache
 
     async def knowledge(state: GraphState) -> dict[str, Any]:
         turn = turn_of(state)
         customer = state.get("customer")
+        first_name = customer.first_name if customer and customer.first_name else None
+        history_lines = transcript(state["messages"], max_turns=3)
+
+        # Semantic answer cache: generic questions that open a ticket (no context to depend on).
+        cache_key: tuple[str, int, str, list[float]] | None = None
+        if cache is not None and turn.query_embedding and turn.language and not history_lines:
+            try:
+                version = await deps.knowledge.kb_version()
+                cache_key = (
+                    state["ticket"].tenant_id,
+                    version,
+                    turn.language,
+                    turn.query_embedding,
+                )
+            except Exception:  # index unavailable: the pipeline below escalates
+                cache_key = None
+        if cache is not None and cache_key is not None:
+            hit = cache.lookup(*cache_key)
+            if hit is not None:
+                log_decision(state, "knowledge", "cache_hit", similarity=hit.similarity)
+                p = hit.payload
+                return _answer_patch(
+                    hit.text_for(first_name),
+                    Outcome.RESOLVED,
+                    [Citation.model_validate(c) for c in p["citations"]],
+                    {
+                        "confidence": p["confidence"],
+                        "groundedness": p["groundedness"],
+                        "evidence": EvidenceSummary.model_validate(p["evidence"]).model_copy(
+                            update={"cache_hit": True}
+                        ),
+                    },
+                )
+
         run = await pipeline.run(
             query=turn.standalone_query or turn.text,
             latest=turn.text,
             query_embedding=turn.query_embedding,
-            history=format_lines(transcript(state["messages"], max_turns=3), max_chars=300),
-            first_name=customer.first_name if customer and customer.first_name else None,
+            history=format_lines(history_lines, max_chars=300),
+            first_name=first_name,
             classifier_confidence=turn.classification.confidence if turn.classification else 0.5,
         )
         decision = run.decision
@@ -285,16 +336,20 @@ def build_knowledge_agent(deps: GraphDeps) -> NodeFn:
             return {"turn": patch | {"handoff": handoff}}
         assert run.answer is not None  # answer/clarify always come from the model
         outcome = Outcome.RESOLVED if decision.action == "answer" else Outcome.NEEDS_INFO
-        return {
-            "messages": [AIMessage(content=run.answer.answer, name="knowledge")],
-            "turn": patch
-            | {
-                "citations": run.citations or [],
-                "reply": run.answer.answer,
-                "handled_by": Route.KNOWLEDGE,
-                "outcome": outcome,
-            },
-        }
+        if cache is not None and cache_key is not None and decision.action == "answer":
+            template = cacheable_text(run.answer.answer, first_name)
+            if template is not None and run.result is not None:
+                cache.store(
+                    *cache_key,
+                    template,
+                    {
+                        "citations": [c.model_dump(mode="json") for c in run.citations or []],
+                        "confidence": run.confidence,
+                        "groundedness": patch["groundedness"],
+                        "evidence": patch["evidence"].model_dump(mode="json"),
+                    },
+                )
+        return _answer_patch(run.answer.answer, outcome, run.citations or [], patch)
 
     return knowledge
 
