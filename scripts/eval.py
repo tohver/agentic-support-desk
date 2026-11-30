@@ -46,10 +46,12 @@ from support_agent.evaluation.metrics import (
     recall_at_k,
     reciprocal_rank,
 )
+from support_agent.graph.nodes.preprocess import detect_language
 from support_agent.llm import chat_model, describe, embedding_identity, embeddings, resilient
 from support_agent.rag.chunking import count_tokens
+from support_agent.rag.confidence import load_calibration
 from support_agent.rag.embeddings import LocalEmbeddings
-from support_agent.rag.query import StandaloneQuestion, standalone_question
+from support_agent.rag.query import StandaloneQuestion, needs_rewrite, standalone_question
 from support_agent.rag.rerank import CrossEncoderReranker, NoopReranker, Reranker
 from support_agent.rag.retrieval import RetrievalConfig, Retriever
 
@@ -152,19 +154,28 @@ async def cached_embed(texts: list[str], dims: int, tag: str) -> np.ndarray:
 
 
 async def rewrite_queries(items: list[dict[str, Any]]) -> tuple[dict[str, str], float]:
+    """The production query builder's rewrite: follow-ups, other languages, long messages."""
     model = resilient(chat_model(Tier.SMALL).with_structured_output(StandaloneQuestion))
+    kb_language = get_settings().kb_language
     out: dict[str, str] = {}
     latencies: list[float] = []
+    sem = asyncio.Semaphore(8)
 
     async def one(it: dict[str, Any]) -> None:
-        t = time.perf_counter()
-        out[it["id"]] = await standalone_question(
-            model, [tuple(h) for h in it["history"]], it["query"]
-        )
-        latencies.append((time.perf_counter() - t) * 1000)
+        history = [tuple(h) for h in it["history"]]
+        language = detect_language(it["query"])
+        if not needs_rewrite(history, language, kb_language, it["query"]):
+            return
+        translate = kb_language if language not in (None, kb_language) else None
+        async with sem:
+            t = time.perf_counter()
+            out[it["id"]] = await standalone_question(
+                model, history, it["query"], translate_to=translate
+            )
+            latencies.append((time.perf_counter() - t) * 1000)
 
-    await asyncio.gather(*(one(it) for it in items if it["history"]))
-    return out, percentile(latencies, 50)
+    await asyncio.gather(*(one(it) for it in items))
+    return out, percentile(latencies, 50) if latencies else 0.0
 
 
 def score(ranked: dict[str, list[str]], items: list[dict[str, Any]]) -> dict[str, float]:
@@ -178,6 +189,32 @@ def score(ranked: dict[str, list[str]], items: list[dict[str, Any]]) -> dict[str
         "n": float(len(rows)),
     }
     return res
+
+
+def gate_stats(
+    tops: dict[str, float], items: list[dict[str, Any]], threshold: float
+) -> dict[str, Any]:
+    """How many queries reach the evidence gate (top re-rank score >= threshold).
+
+    Recall says whether the article is among the candidates; the gate decides whether an answer
+    is attempted at all. A vocabulary gap shows up here first (I-17).
+    """
+    answerable = [it for it in items if it["relevant_docs"]]
+    unanswerable = [it for it in items if not it["relevant_docs"]]
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for it in answerable:
+        groups[it["type"]].append(it)
+
+    def share(group: list[dict[str, Any]]) -> float:
+        return mean([1.0 if tops[it["id"]] >= threshold else 0.0 for it in group])
+
+    return {
+        "threshold": threshold,
+        "answerable_pass": share(answerable),
+        "unanswerable_pass": share(unanswerable),
+        "unanswerable_n": len(unanswerable),
+        "by_type": {t: share(g) for t, g in sorted(groups.items())},
+    }
 
 
 def by_type(
@@ -195,6 +232,7 @@ async def run_retrieval(rows: list[str]) -> dict[str, Any]:
     items = load_jsonl(EVAL_DIR / "retrieval.jsonl")
     sf = get_sessionmaker()
     identity = embedding_identity(settings)
+    evidence_gate = load_calibration(settings.calibration_file).evidence_min_score
     slug_of: dict[int, str] = {}
     async with sf() as session:
         chunks = (
@@ -229,6 +267,7 @@ async def run_retrieval(rows: list[str]) -> dict[str, Any]:
         lat: list[float] = []
         unans_top: list[float] = []
         ans_top: list[float] = []
+        tops: dict[str, float] = {}
         if row.startswith("dense_") and row.endswith("_1536"):
             texts = [c[1] if row == "dense_raw_1536" else f"{c[2]}\n\n{c[1]}" for c in chunks]
             cv = await cached_embed(texts, 1536, f"chunks_{row}")
@@ -261,6 +300,7 @@ async def run_retrieval(rows: list[str]) -> dict[str, Any]:
                 ranked[it["id"]] = res.ranked_slugs[:10]
                 if spec.get("reranker"):
                     (ans_top if it["relevant_docs"] else unans_top).append(res.top_score)
+                    tops[it["id"]] = res.top_score
         metrics = score(ranked, items)
         metrics["search_p50_ms"] = percentile(lat, 50)
         metrics["search_p95_ms"] = percentile(lat, 95)
@@ -272,6 +312,7 @@ async def run_retrieval(rows: list[str]) -> dict[str, Any]:
         if ans_top:
             entry["top_score_answerable_p50"] = percentile(ans_top, 50)
             entry["top_score_unanswerable"] = sorted(round(s, 4) for s in unans_top)
+            entry["gate"] = gate_stats(tops, items, evidence_gate)
         results[row] = entry
         rankings[row] = ranked
 
@@ -348,6 +389,27 @@ def render_retrieval(res: dict[str, Any], previous: dict[str, Any] | None) -> st
                 f"- `{row}`: median top rerank score on answerable queries "
                 f"{entry['top_score_answerable_p50']:.3f}; on unanswerable queries "
                 f"{entry['top_score_unanswerable']} (input for the evidence gate in M6)."
+            )
+    gated = {row: e["gate"] for row, e in res["rows"].items() if "gate" in e}
+    if gated:
+        first = next(iter(gated.values()))
+        types = list(first["by_type"])
+        lines += [
+            "",
+            f"### Evidence gate (top re-rank score >= {first['threshold']})",
+            "",
+            "Share of queries that reach answer generation. Answerable: higher is better; "
+            f"unanswerable ({first['unanswerable_n']} queries): lower is better (the confidence "
+            "model and the groundedness check still stand behind the gate).",
+            "",
+            "| Pipeline | answerable | unanswerable | " + " | ".join(types) + " |",
+            "|---|---|---|" + "---|" * len(types),
+        ]
+        for row, g in gated.items():
+            cells = " | ".join(f"{g['by_type'].get(t, 0.0):.2f}" for t in types)
+            lines.append(
+                f"| {row} | **{g['answerable_pass']:.3f}** | {g['unanswerable_pass']:.3f} | "
+                f"{cells} |"
             )
     if previous and "rows" in previous:
         lines += ["", "### Change against the previous report", ""]
@@ -912,8 +974,10 @@ async def main(
     skip_languages: set[str] | None = None,
     kinds: set[str] | None = None,
     only: set[str] | None = None,
+    tag: str = "",
 ) -> int:
-    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    # A tag keeps an experiment's report and runs apart from the day's main report.
+    today = datetime.now(UTC).strftime("%Y-%m-%d") + (f"_{tag}" if tag else "")
     REPORTS.mkdir(exist_ok=True)
     json_path = REPORTS / f"eval_{today}.json"
     data: dict[str, Any] = (
@@ -982,9 +1046,10 @@ if __name__ == "__main__":
     p.add_argument("--skip-languages", default="", help="answers: e.g. 'pl' (budget)")
     p.add_argument("--kinds", default="", help="answers: e.g. 'hard,unanswerable' (budget)")
     p.add_argument("--only", default="", help="conversations: scenario ids, e.g. 'm01,c03'")
+    p.add_argument("--tag", default="", help="suffix for the report and run files")
     a = p.parse_args()
     rows = [r.strip() for r in a.rows.split(",") if r.strip()]
     skip = {s.strip() for s in a.skip_languages.split(",") if s.strip()}
     kinds = {k.strip() for k in a.kinds.split(",") if k.strip()} or None
     only = {o.strip() for o in a.only.split(",") if o.strip()} or None
-    sys.exit(run(main(a.suite, rows, a.reuse, skip, kinds, only)))
+    sys.exit(run(main(a.suite, rows, a.reuse, skip, kinds, only, a.tag)))
