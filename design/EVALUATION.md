@@ -12,9 +12,9 @@ metrics.
 
 | Set | Size | Built how | Used for |
 |---|---|---|---|
-| `retrieval.jsonl` | 231 queries | LLM-written from the article facts, graded labels from an LLM judge, reviewed by a person (M3) | Recall@k, MRR, nDCG of the retriever |
+| `retrieval.jsonl` | 423 queries | 231 LLM-written from the article facts, graded labels from an LLM judge, reviewed by a person (M3). 192 added later, not reviewed yet: per article one **vocabulary-gap** query (the need in everyday words, without the article's terms) and one **near-miss** question on its topic that it does not answer (the judge found 72 of them answered after all; they are kept as `implicit`) | Recall@k, MRR, nDCG of the retriever; share of queries that pass the evidence gate |
 | `routing.jsonl` | 199 tickets (110 hand-written + 89 paraphrases) | Hand-written tickets for every routing rule, including negative examples (a blocked customer with a harmless question, critical platform urgency with a calm question, an angry but simple question, prompt injection). One paraphrase per ticket by the large model; a second call checks that the paraphrase kept the request, language, tone and any request for a human (3 paraphrases failed twice and were dropped). 8 tickets about searching the class timetable were added in M7, after the conversation suite found the gap; 6 blocked-customer tickets (calibration split) in M10 to check the new rule. | Route accuracy, escalation precision/recall, issue type, the classifier threshold |
-| `answers.jsonl` | 228 questions (96 answerable, 32 unanswerable, 100 hard) | One question per KB article about one or two of its facts, written by the large model with a reference answer; the required facts are copied from the article outline (the source of truth). Every 8th question is German, every 12th Polish. Unanswerable questions are hand-written; a judge read the facts of the top-8 retrieved articles and dropped every question the KB does answer (18 of 50, e.g. parking, pets, gift cards). The **hard slice** (10 each: partly answerable, false premise, near miss, needs two articles) was added after the first run, in which every sent answer was correct and the confidence model had nothing to learn from. In M10, 60 more hard questions (15 per type) went to the calibration split only: with 2-3 wrong answers the confidence model could not learn anything (I-13). | Faithfulness, correctness, escalation of unanswerable questions, the confidence model and two thresholds |
+| `answers.jsonl` | 288 questions (156 answerable, of which 60 in everyday wording; 32 unanswerable, 100 hard) | One question per KB article about one or two of its facts, written by the large model with a reference answer; the required facts are copied from the article outline (the source of truth). Every 8th question is German, every 12th Polish. Unanswerable questions are hand-written; a judge read the facts of the top-8 retrieved articles and dropped every question the KB does answer (18 of 50, e.g. parking, pets, gift cards). The **hard slice** (10 each: partly answerable, false premise, near miss, needs two articles) was added after the first run, in which every sent answer was correct and the confidence model had nothing to learn from. In M10, 60 more hard questions (15 per type) went to the calibration split only: with 2-3 wrong answers the confidence model could not learn anything (I-13). Later, 60 answerable questions in **everyday wording** (half per split): the other questions mostly reuse the article's words, so neither threshold had seen how customers who do not know those words write. | Faithfulness, correctness, escalation of unanswerable questions, the confidence model and two thresholds |
 | `memory_pairs.jsonl` | 48 pairs of ticket summaries (24 repeats, 24 different) | Hand-written; the "different" pairs are hard: the same topic with another club, month or the opposite action | The memory dedup pre-filter and the two-stage check |
 | `conversations.yaml` | 17 multi-turn scenarios | Hand-written: 6 returning-customer scenarios (preference used, changed, withdrawn, overridden, not invented) and 11 core flows (confirmation approve/decline, refunds, blocked customer, human request, injection, follow-up, small talk, unanswerable) | End-to-end behaviour with real models on a copy of the database |
 
@@ -97,7 +97,39 @@ provisional values from M5 (confidence = top score × groundedness).
 | `answer_min_confidence` | calibration answers that pass the evidence gate | The lowest cost, where one wrong answer sent costs as much as 5 needless escalations; ties go to the lowest value. (The first rule, "block 95 % of the wrong answers", was replaced; see Results.) |
 | `classifier_min_confidence` | calibration tickets | The best route accuracy over 0.30–0.95; ties go to the lowest value |
 
-## Final results (M10, 2026-11-30)
+## Latest results: everyday wording (2026-11-30)
+
+Full report: [`reports/eval_2026-11-30_i17.md`](../reports/eval_2026-11-30_i17.md). The knowledge
+base headers now carry customer questions in everyday words, and long messages are condensed into
+a short search question before the search ([RAG](RAG.md)). The answers suite was run again on the
+whole set (288 questions) and the thresholds refitted; routing is unchanged.
+
+| Test split | M10 | Now |
+|---|---|---|
+| Plain answerable questions answered (all correct) | 42/47 | **46/47** |
+| Everyday-wording questions answered (all correct) | **4/30** (M10 system, [run](../reports/eval_2026-11-30_i17_m10base.md)) | **18/30** (+1 partial; 3 handed to the account agent, 9 escalated) |
+| Hard questions sent (correct) | 15 (13) | 9 (7) |
+| Unanswerable questions escalated | 16/16 | 16/16 |
+| Faithfulness of sent answers (N2) | 0.965 (57 sent) | **0.973** (73 sent) |
+| Wrong or unfaithful answers sent | 2 | 2 (`a131` claims a hand-off nobody promised, `a158` a definite "no" the sources do not state) |
+| Calibration ECE / Brier | 0.124 / 0.097 | 0.123 / 0.086 |
+| Conversations | 16/17 | **17/17** (c02 passes), memory 6/6 |
+
+Thresholds after the refit: evidence gate **0.0764** (keeps 78 of 79 answerable calibration
+questions, everyday ones included; with the old questions only it would have jumped to 0.97, set
+by a single question, and stopped exactly the messages this change is for), answer threshold
+**0.7895** (as in M10). The weights moved to groundedness (0.71) and the re-rank score (0.51);
+classifier confidence got a negative weight and was dropped. On the calibration split the cost
+rule now sends 8 of 19 wrong answers and the choice holds only for a cost ratio of 5, so the
+threshold is less settled than in M10.
+
+Why fewer hard questions are answered: not retrieval (the top scores of the 7 hard test questions
+that were answered in M10 and are escalated now stayed level or rose), but the refit. With the
+heavier groundedness weight, answers with one unsupported sentence fall below the threshold more
+often, and the groundedness verdicts vary between runs. This blocked both wrong answers that M10
+sent (`a148`, `a150`) and escalates 5 hard questions that were answered correctly.
+
+## Results at the end of M10 (2026-11-30)
 
 Full report: [`reports/eval_2026-11-30.md`](../reports/eval_2026-11-30.md), all suites on the
 final code. Models as below (profile `anthropic`, Claude Haiku 5.5 / Sonnet 5.5, effort `low`;
@@ -269,6 +301,6 @@ tickets" the agent sees anyway. With memory the agent searched with the preferen
 an earlier run without the five extra tickets, the control also used the preference, taken from
 the recent-ticket summaries: long-term memory matters once a fact is older than the short list.
 
-The one failure, `c02`: "Can I bring a friend to train with me?" retrieves nothing relevant (top
-re-rank score 0.04; "bring a guest" scores 0.995), so the evidence gate escalates. A vocabulary
-gap in retrieval, logged as an issue.
+The one failure in M7-M10, `c02`: "Can I bring a friend to train with me?" retrieved nothing
+relevant (top re-rank score 0.04; "bring a guest" scores 0.995), so the evidence gate escalated.
+Fixed by the everyday-wording changes above: 17/17 since.

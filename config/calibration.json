@@ -7,586 +7,852 @@
     "classifier_confidence"
   ],
   "mean": [
-    3.776290818950844,
-    0.1513310304236304,
-    0.8342105263157894,
-    0.8299122807017543
+    4.438353066106855,
+    0.15372902326465995,
+    0.8505030181086517,
+    0.830633802816901
   ],
   "scale": [
-    2.8913344811186987,
-    0.21615867926907967,
-    0.2304948708826984,
-    0.08872879646917664
+    3.1249641880115666,
+    0.24546767547654638,
+    0.19847934223654118,
+    0.08748613402192354
   ],
   "coef": [
-    0.628296755933828,
-    0.12647816890326655,
-    0.2720620613989384,
-    0.17803183151299784
+    0.5052202188189016,
+    0.18720218033889233,
+    0.7086825183328492,
+    0.0
   ],
-  "intercept": 1.9560280763962676,
-  "answer_min_confidence": 0.7899,
-  "evidence_min_score": 0.6754,
+  "intercept": 2.0483745256678776,
+  "answer_min_confidence": 0.7895,
+  "evidence_min_score": 0.0764,
   "classifier_min_confidence": 0.3,
-  "fitted_at": "2026-11-30T04:57:10+00:00",
+  "fitted_at": "2026-11-30T20:39:12+00:00",
   "fitted_on": {
-    "answers_run": "reports/runs/answers_2026-11-30.jsonl",
+    "answers_run": "reports/runs/answers_2026-11-30_i17.jsonl",
     "routing_run": "reports/runs/routing_2026-11-30.jsonl",
     "split": "calibration",
-    "scored_answers": 114,
-    "correct_answers": 97,
-    "answerable_questions": 49,
+    "scored_answers": 142,
+    "correct_answers": 121,
+    "answerable_questions": 79,
     "routing_tickets": 111,
     "l2": 1.0,
     "nonnegative": true,
-    "dropped_features": [],
+    "dropped_features": [
+      "classifier_confidence"
+    ],
     "wrong_cost": 5.0,
     "answer_threshold_curve": [
       {
         "threshold": 0.0,
-        "wrong_sent": 12,
+        "wrong_sent": 19,
         "correct_escalated": 0,
-        "cost": 60.0
+        "cost": 95.0
       },
       {
-        "threshold": 0.6666,
-        "wrong_sent": 12,
+        "threshold": 0.3022,
+        "wrong_sent": 18,
+        "correct_escalated": 0,
+        "cost": 90.0
+      },
+      {
+        "threshold": 0.4447,
+        "wrong_sent": 18,
         "correct_escalated": 1,
-        "cost": 61.0
+        "cost": 91.0
       },
       {
-        "threshold": 0.7286,
-        "wrong_sent": 12,
+        "threshold": 0.477,
+        "wrong_sent": 18,
         "correct_escalated": 2,
-        "cost": 62.0
+        "cost": 92.0
       },
       {
-        "threshold": 0.7327,
-        "wrong_sent": 12,
+        "threshold": 0.491,
+        "wrong_sent": 18,
         "correct_escalated": 3,
-        "cost": 63.0
+        "cost": 93.0
       },
       {
-        "threshold": 0.7427,
-        "wrong_sent": 12,
+        "threshold": 0.5413,
+        "wrong_sent": 18,
         "correct_escalated": 4,
-        "cost": 64.0
+        "cost": 94.0
       },
       {
-        "threshold": 0.756,
-        "wrong_sent": 11,
+        "threshold": 0.5588,
+        "wrong_sent": 17,
         "correct_escalated": 4,
-        "cost": 59.0
+        "cost": 89.0
       },
       {
-        "threshold": 0.7601,
-        "wrong_sent": 10,
+        "threshold": 0.6025,
+        "wrong_sent": 16,
         "correct_escalated": 4,
-        "cost": 54.0
+        "cost": 84.0
       },
       {
-        "threshold": 0.7712,
-        "wrong_sent": 9,
+        "threshold": 0.6108,
+        "wrong_sent": 15,
         "correct_escalated": 4,
-        "cost": 49.0
-      },
-      {
-        "threshold": 0.7859,
-        "wrong_sent": 8,
-        "correct_escalated": 4,
-        "cost": 44.0
-      },
-      {
-        "threshold": 0.7875,
-        "wrong_sent": 8,
-        "correct_escalated": 5,
-        "cost": 45.0
-      },
-      {
-        "threshold": 0.7899,
-        "wrong_sent": 7,
-        "correct_escalated": 5,
-        "cost": 40.0
-      },
-      {
-        "threshold": 0.7935,
-        "wrong_sent": 7,
-        "correct_escalated": 6,
-        "cost": 41.0
-      },
-      {
-        "threshold": 0.7977,
-        "wrong_sent": 7,
-        "correct_escalated": 7,
-        "cost": 42.0
-      },
-      {
-        "threshold": 0.7978,
-        "wrong_sent": 7,
-        "correct_escalated": 8,
-        "cost": 43.0
-      },
-      {
-        "threshold": 0.7992,
-        "wrong_sent": 7,
-        "correct_escalated": 9,
-        "cost": 44.0
-      },
-      {
-        "threshold": 0.8107,
-        "wrong_sent": 7,
-        "correct_escalated": 10,
-        "cost": 45.0
-      },
-      {
-        "threshold": 0.8155,
-        "wrong_sent": 6,
-        "correct_escalated": 10,
-        "cost": 40.0
-      },
-      {
-        "threshold": 0.8254,
-        "wrong_sent": 6,
-        "correct_escalated": 11,
-        "cost": 41.0
-      },
-      {
-        "threshold": 0.8306,
-        "wrong_sent": 6,
-        "correct_escalated": 12,
-        "cost": 42.0
-      },
-      {
-        "threshold": 0.8326,
-        "wrong_sent": 6,
-        "correct_escalated": 13,
-        "cost": 43.0
-      },
-      {
-        "threshold": 0.8424,
-        "wrong_sent": 6,
-        "correct_escalated": 14,
-        "cost": 44.0
-      },
-      {
-        "threshold": 0.845,
-        "wrong_sent": 6,
-        "correct_escalated": 15,
-        "cost": 45.0
-      },
-      {
-        "threshold": 0.8468,
-        "wrong_sent": 6,
-        "correct_escalated": 16,
-        "cost": 46.0
-      },
-      {
-        "threshold": 0.8566,
-        "wrong_sent": 6,
-        "correct_escalated": 17,
-        "cost": 47.0
-      },
-      {
-        "threshold": 0.8576,
-        "wrong_sent": 6,
-        "correct_escalated": 18,
-        "cost": 48.0
-      },
-      {
-        "threshold": 0.8611,
-        "wrong_sent": 6,
-        "correct_escalated": 19,
-        "cost": 49.0
-      },
-      {
-        "threshold": 0.8628,
-        "wrong_sent": 6,
-        "correct_escalated": 20,
-        "cost": 50.0
-      },
-      {
-        "threshold": 0.8633,
-        "wrong_sent": 6,
-        "correct_escalated": 21,
-        "cost": 51.0
-      },
-      {
-        "threshold": 0.8647,
-        "wrong_sent": 6,
-        "correct_escalated": 22,
-        "cost": 52.0
-      },
-      {
-        "threshold": 0.8722,
-        "wrong_sent": 5,
-        "correct_escalated": 22,
-        "cost": 47.0
-      },
-      {
-        "threshold": 0.8735,
-        "wrong_sent": 4,
-        "correct_escalated": 22,
-        "cost": 42.0
-      },
-      {
-        "threshold": 0.8737,
-        "wrong_sent": 4,
-        "correct_escalated": 23,
-        "cost": 43.0
-      },
-      {
-        "threshold": 0.8785,
-        "wrong_sent": 4,
-        "correct_escalated": 24,
-        "cost": 44.0
-      },
-      {
-        "threshold": 0.8797,
-        "wrong_sent": 4,
-        "correct_escalated": 25,
-        "cost": 45.0
-      },
-      {
-        "threshold": 0.8805,
-        "wrong_sent": 4,
-        "correct_escalated": 26,
-        "cost": 46.0
-      },
-      {
-        "threshold": 0.8809,
-        "wrong_sent": 4,
-        "correct_escalated": 27,
-        "cost": 47.0
-      },
-      {
-        "threshold": 0.8842,
-        "wrong_sent": 4,
-        "correct_escalated": 28,
-        "cost": 48.0
-      },
-      {
-        "threshold": 0.8844,
-        "wrong_sent": 4,
-        "correct_escalated": 29,
-        "cost": 49.0
-      },
-      {
-        "threshold": 0.8854,
-        "wrong_sent": 3,
-        "correct_escalated": 30,
-        "cost": 45.0
-      },
-      {
-        "threshold": 0.8859,
-        "wrong_sent": 3,
-        "correct_escalated": 32,
-        "cost": 47.0
-      },
-      {
-        "threshold": 0.8864,
-        "wrong_sent": 3,
-        "correct_escalated": 33,
-        "cost": 48.0
-      },
-      {
-        "threshold": 0.8871,
-        "wrong_sent": 2,
-        "correct_escalated": 33,
-        "cost": 43.0
-      },
-      {
-        "threshold": 0.8887,
-        "wrong_sent": 2,
-        "correct_escalated": 34,
-        "cost": 44.0
-      },
-      {
-        "threshold": 0.8894,
-        "wrong_sent": 2,
-        "correct_escalated": 35,
-        "cost": 45.0
-      },
-      {
-        "threshold": 0.8902,
-        "wrong_sent": 2,
-        "correct_escalated": 36,
-        "cost": 46.0
-      },
-      {
-        "threshold": 0.895,
-        "wrong_sent": 2,
-        "correct_escalated": 37,
-        "cost": 47.0
-      },
-      {
-        "threshold": 0.8973,
-        "wrong_sent": 2,
-        "correct_escalated": 38,
-        "cost": 48.0
-      },
-      {
-        "threshold": 0.8975,
-        "wrong_sent": 2,
-        "correct_escalated": 39,
-        "cost": 49.0
-      },
-      {
-        "threshold": 0.8987,
-        "wrong_sent": 2,
-        "correct_escalated": 40,
-        "cost": 50.0
-      },
-      {
-        "threshold": 0.9013,
-        "wrong_sent": 2,
-        "correct_escalated": 41,
-        "cost": 51.0
-      },
-      {
-        "threshold": 0.9016,
-        "wrong_sent": 2,
-        "correct_escalated": 42,
-        "cost": 52.0
-      },
-      {
-        "threshold": 0.9034,
-        "wrong_sent": 1,
-        "correct_escalated": 42,
-        "cost": 47.0
-      },
-      {
-        "threshold": 0.9047,
-        "wrong_sent": 1,
-        "correct_escalated": 43,
-        "cost": 48.0
-      },
-      {
-        "threshold": 0.9049,
-        "wrong_sent": 1,
-        "correct_escalated": 44,
-        "cost": 49.0
-      },
-      {
-        "threshold": 0.9093,
-        "wrong_sent": 1,
-        "correct_escalated": 45,
-        "cost": 50.0
-      },
-      {
-        "threshold": 0.9124,
-        "wrong_sent": 1,
-        "correct_escalated": 47,
-        "cost": 52.0
-      },
-      {
-        "threshold": 0.9146,
-        "wrong_sent": 1,
-        "correct_escalated": 48,
-        "cost": 53.0
-      },
-      {
-        "threshold": 0.9147,
-        "wrong_sent": 1,
-        "correct_escalated": 49,
-        "cost": 54.0
-      },
-      {
-        "threshold": 0.9153,
-        "wrong_sent": 1,
-        "correct_escalated": 50,
-        "cost": 55.0
-      },
-      {
-        "threshold": 0.9179,
-        "wrong_sent": 1,
-        "correct_escalated": 51,
-        "cost": 56.0
-      },
-      {
-        "threshold": 0.9191,
-        "wrong_sent": 1,
-        "correct_escalated": 52,
-        "cost": 57.0
-      },
-      {
-        "threshold": 0.9192,
-        "wrong_sent": 1,
-        "correct_escalated": 53,
-        "cost": 58.0
-      },
-      {
-        "threshold": 0.9225,
-        "wrong_sent": 1,
-        "correct_escalated": 54,
-        "cost": 59.0
-      },
-      {
-        "threshold": 0.9226,
-        "wrong_sent": 0,
-        "correct_escalated": 54,
-        "cost": 54.0
-      },
-      {
-        "threshold": 0.9235,
-        "wrong_sent": 0,
-        "correct_escalated": 57,
-        "cost": 57.0
-      },
-      {
-        "threshold": 0.9242,
-        "wrong_sent": 0,
-        "correct_escalated": 58,
-        "cost": 58.0
-      },
-      {
-        "threshold": 0.9277,
-        "wrong_sent": 0,
-        "correct_escalated": 59,
-        "cost": 59.0
-      },
-      {
-        "threshold": 0.9335,
-        "wrong_sent": 0,
-        "correct_escalated": 60,
-        "cost": 60.0
-      },
-      {
-        "threshold": 0.9345,
-        "wrong_sent": 0,
-        "correct_escalated": 61,
-        "cost": 61.0
-      },
-      {
-        "threshold": 0.9351,
-        "wrong_sent": 0,
-        "correct_escalated": 62,
-        "cost": 62.0
-      },
-      {
-        "threshold": 0.9372,
-        "wrong_sent": 0,
-        "correct_escalated": 63,
-        "cost": 63.0
-      },
-      {
-        "threshold": 0.9394,
-        "wrong_sent": 0,
-        "correct_escalated": 64,
-        "cost": 64.0
-      },
-      {
-        "threshold": 0.9408,
-        "wrong_sent": 0,
-        "correct_escalated": 65,
-        "cost": 65.0
-      },
-      {
-        "threshold": 0.9413,
-        "wrong_sent": 0,
-        "correct_escalated": 66,
-        "cost": 66.0
-      },
-      {
-        "threshold": 0.9419,
-        "wrong_sent": 0,
-        "correct_escalated": 67,
-        "cost": 67.0
-      },
-      {
-        "threshold": 0.9421,
-        "wrong_sent": 0,
-        "correct_escalated": 69,
-        "cost": 69.0
-      },
-      {
-        "threshold": 0.9422,
-        "wrong_sent": 0,
-        "correct_escalated": 69,
-        "cost": 69.0
-      },
-      {
-        "threshold": 0.9449,
-        "wrong_sent": 0,
-        "correct_escalated": 70,
-        "cost": 70.0
-      },
-      {
-        "threshold": 0.9462,
-        "wrong_sent": 0,
-        "correct_escalated": 71,
-        "cost": 71.0
-      },
-      {
-        "threshold": 0.9508,
-        "wrong_sent": 0,
-        "correct_escalated": 73,
-        "cost": 73.0
-      },
-      {
-        "threshold": 0.9512,
-        "wrong_sent": 0,
-        "correct_escalated": 75,
-        "cost": 75.0
-      },
-      {
-        "threshold": 0.9514,
-        "wrong_sent": 0,
-        "correct_escalated": 76,
-        "cost": 76.0
-      },
-      {
-        "threshold": 0.954,
-        "wrong_sent": 0,
-        "correct_escalated": 78,
-        "cost": 78.0
-      },
-      {
-        "threshold": 0.9541,
-        "wrong_sent": 0,
-        "correct_escalated": 78,
-        "cost": 78.0
-      },
-      {
-        "threshold": 0.9547,
-        "wrong_sent": 0,
-        "correct_escalated": 79,
         "cost": 79.0
       },
       {
-        "threshold": 0.9552,
-        "wrong_sent": 0,
-        "correct_escalated": 80,
+        "threshold": 0.6129,
+        "wrong_sent": 15,
+        "correct_escalated": 5,
         "cost": 80.0
       },
       {
-        "threshold": 0.9569,
-        "wrong_sent": 0,
-        "correct_escalated": 81,
+        "threshold": 0.6147,
+        "wrong_sent": 14,
+        "correct_escalated": 5,
+        "cost": 75.0
+      },
+      {
+        "threshold": 0.6345,
+        "wrong_sent": 14,
+        "correct_escalated": 6,
+        "cost": 76.0
+      },
+      {
+        "threshold": 0.6399,
+        "wrong_sent": 14,
+        "correct_escalated": 7,
+        "cost": 77.0
+      },
+      {
+        "threshold": 0.6468,
+        "wrong_sent": 14,
+        "correct_escalated": 8,
+        "cost": 78.0
+      },
+      {
+        "threshold": 0.6712,
+        "wrong_sent": 13,
+        "correct_escalated": 8,
+        "cost": 73.0
+      },
+      {
+        "threshold": 0.6779,
+        "wrong_sent": 12,
+        "correct_escalated": 8,
+        "cost": 68.0
+      },
+      {
+        "threshold": 0.6787,
+        "wrong_sent": 12,
+        "correct_escalated": 9,
+        "cost": 69.0
+      },
+      {
+        "threshold": 0.7339,
+        "wrong_sent": 11,
+        "correct_escalated": 9,
+        "cost": 64.0
+      },
+      {
+        "threshold": 0.7363,
+        "wrong_sent": 11,
+        "correct_escalated": 10,
+        "cost": 65.0
+      },
+      {
+        "threshold": 0.7376,
+        "wrong_sent": 11,
+        "correct_escalated": 11,
+        "cost": 66.0
+      },
+      {
+        "threshold": 0.7437,
+        "wrong_sent": 11,
+        "correct_escalated": 12,
+        "cost": 67.0
+      },
+      {
+        "threshold": 0.7452,
+        "wrong_sent": 11,
+        "correct_escalated": 13,
+        "cost": 68.0
+      },
+      {
+        "threshold": 0.7473,
+        "wrong_sent": 10,
+        "correct_escalated": 13,
+        "cost": 63.0
+      },
+      {
+        "threshold": 0.7551,
+        "wrong_sent": 9,
+        "correct_escalated": 13,
+        "cost": 58.0
+      },
+      {
+        "threshold": 0.775,
+        "wrong_sent": 9,
+        "correct_escalated": 14,
+        "cost": 59.0
+      },
+      {
+        "threshold": 0.7774,
+        "wrong_sent": 9,
+        "correct_escalated": 15,
+        "cost": 60.0
+      },
+      {
+        "threshold": 0.7786,
+        "wrong_sent": 9,
+        "correct_escalated": 16,
+        "cost": 61.0
+      },
+      {
+        "threshold": 0.7895,
+        "wrong_sent": 8,
+        "correct_escalated": 16,
+        "cost": 56.0
+      },
+      {
+        "threshold": 0.8023,
+        "wrong_sent": 8,
+        "correct_escalated": 17,
+        "cost": 57.0
+      },
+      {
+        "threshold": 0.8051,
+        "wrong_sent": 8,
+        "correct_escalated": 18,
+        "cost": 58.0
+      },
+      {
+        "threshold": 0.8052,
+        "wrong_sent": 8,
+        "correct_escalated": 19,
+        "cost": 59.0
+      },
+      {
+        "threshold": 0.8066,
+        "wrong_sent": 8,
+        "correct_escalated": 20,
+        "cost": 60.0
+      },
+      {
+        "threshold": 0.8111,
+        "wrong_sent": 8,
+        "correct_escalated": 21,
+        "cost": 61.0
+      },
+      {
+        "threshold": 0.8126,
+        "wrong_sent": 8,
+        "correct_escalated": 22,
+        "cost": 62.0
+      },
+      {
+        "threshold": 0.8149,
+        "wrong_sent": 8,
+        "correct_escalated": 23,
+        "cost": 63.0
+      },
+      {
+        "threshold": 0.8198,
+        "wrong_sent": 8,
+        "correct_escalated": 24,
+        "cost": 64.0
+      },
+      {
+        "threshold": 0.8271,
+        "wrong_sent": 8,
+        "correct_escalated": 25,
+        "cost": 65.0
+      },
+      {
+        "threshold": 0.8314,
+        "wrong_sent": 8,
+        "correct_escalated": 26,
+        "cost": 66.0
+      },
+      {
+        "threshold": 0.8343,
+        "wrong_sent": 8,
+        "correct_escalated": 27,
+        "cost": 67.0
+      },
+      {
+        "threshold": 0.8365,
+        "wrong_sent": 8,
+        "correct_escalated": 28,
+        "cost": 68.0
+      },
+      {
+        "threshold": 0.8433,
+        "wrong_sent": 8,
+        "correct_escalated": 29,
+        "cost": 69.0
+      },
+      {
+        "threshold": 0.8448,
+        "wrong_sent": 8,
+        "correct_escalated": 30,
+        "cost": 70.0
+      },
+      {
+        "threshold": 0.8453,
+        "wrong_sent": 8,
+        "correct_escalated": 31,
+        "cost": 71.0
+      },
+      {
+        "threshold": 0.8467,
+        "wrong_sent": 7,
+        "correct_escalated": 31,
+        "cost": 66.0
+      },
+      {
+        "threshold": 0.8501,
+        "wrong_sent": 7,
+        "correct_escalated": 32,
+        "cost": 67.0
+      },
+      {
+        "threshold": 0.8503,
+        "wrong_sent": 7,
+        "correct_escalated": 33,
+        "cost": 68.0
+      },
+      {
+        "threshold": 0.854,
+        "wrong_sent": 7,
+        "correct_escalated": 34,
+        "cost": 69.0
+      },
+      {
+        "threshold": 0.8542,
+        "wrong_sent": 7,
+        "correct_escalated": 35,
+        "cost": 70.0
+      },
+      {
+        "threshold": 0.861,
+        "wrong_sent": 7,
+        "correct_escalated": 36,
+        "cost": 71.0
+      },
+      {
+        "threshold": 0.864,
+        "wrong_sent": 7,
+        "correct_escalated": 37,
+        "cost": 72.0
+      },
+      {
+        "threshold": 0.8642,
+        "wrong_sent": 7,
+        "correct_escalated": 38,
+        "cost": 73.0
+      },
+      {
+        "threshold": 0.8655,
+        "wrong_sent": 7,
+        "correct_escalated": 39,
+        "cost": 74.0
+      },
+      {
+        "threshold": 0.8673,
+        "wrong_sent": 7,
+        "correct_escalated": 40,
+        "cost": 75.0
+      },
+      {
+        "threshold": 0.8729,
+        "wrong_sent": 7,
+        "correct_escalated": 41,
+        "cost": 76.0
+      },
+      {
+        "threshold": 0.8763,
+        "wrong_sent": 7,
+        "correct_escalated": 43,
+        "cost": 78.0
+      },
+      {
+        "threshold": 0.8764,
+        "wrong_sent": 7,
+        "correct_escalated": 43,
+        "cost": 78.0
+      },
+      {
+        "threshold": 0.8774,
+        "wrong_sent": 6,
+        "correct_escalated": 43,
+        "cost": 73.0
+      },
+      {
+        "threshold": 0.8781,
+        "wrong_sent": 6,
+        "correct_escalated": 44,
+        "cost": 74.0
+      },
+      {
+        "threshold": 0.8788,
+        "wrong_sent": 6,
+        "correct_escalated": 45,
+        "cost": 75.0
+      },
+      {
+        "threshold": 0.8857,
+        "wrong_sent": 6,
+        "correct_escalated": 46,
+        "cost": 76.0
+      },
+      {
+        "threshold": 0.8875,
+        "wrong_sent": 5,
+        "correct_escalated": 46,
+        "cost": 71.0
+      },
+      {
+        "threshold": 0.8882,
+        "wrong_sent": 5,
+        "correct_escalated": 47,
+        "cost": 72.0
+      },
+      {
+        "threshold": 0.8884,
+        "wrong_sent": 5,
+        "correct_escalated": 48,
+        "cost": 73.0
+      },
+      {
+        "threshold": 0.8887,
+        "wrong_sent": 4,
+        "correct_escalated": 48,
+        "cost": 68.0
+      },
+      {
+        "threshold": 0.8892,
+        "wrong_sent": 4,
+        "correct_escalated": 49,
+        "cost": 69.0
+      },
+      {
+        "threshold": 0.8969,
+        "wrong_sent": 4,
+        "correct_escalated": 50,
+        "cost": 70.0
+      },
+      {
+        "threshold": 0.8984,
+        "wrong_sent": 4,
+        "correct_escalated": 51,
+        "cost": 71.0
+      },
+      {
+        "threshold": 0.9037,
+        "wrong_sent": 4,
+        "correct_escalated": 52,
+        "cost": 72.0
+      },
+      {
+        "threshold": 0.9053,
+        "wrong_sent": 4,
+        "correct_escalated": 53,
+        "cost": 73.0
+      },
+      {
+        "threshold": 0.9102,
+        "wrong_sent": 4,
+        "correct_escalated": 55,
+        "cost": 75.0
+      },
+      {
+        "threshold": 0.9122,
+        "wrong_sent": 4,
+        "correct_escalated": 56,
+        "cost": 76.0
+      },
+      {
+        "threshold": 0.9152,
+        "wrong_sent": 4,
+        "correct_escalated": 57,
+        "cost": 77.0
+      },
+      {
+        "threshold": 0.9168,
+        "wrong_sent": 4,
+        "correct_escalated": 58,
+        "cost": 78.0
+      },
+      {
+        "threshold": 0.9171,
+        "wrong_sent": 3,
+        "correct_escalated": 58,
+        "cost": 73.0
+      },
+      {
+        "threshold": 0.9187,
+        "wrong_sent": 3,
+        "correct_escalated": 59,
+        "cost": 74.0
+      },
+      {
+        "threshold": 0.92,
+        "wrong_sent": 3,
+        "correct_escalated": 60,
+        "cost": 75.0
+      },
+      {
+        "threshold": 0.9243,
+        "wrong_sent": 3,
+        "correct_escalated": 61,
+        "cost": 76.0
+      },
+      {
+        "threshold": 0.9248,
+        "wrong_sent": 2,
+        "correct_escalated": 62,
+        "cost": 72.0
+      },
+      {
+        "threshold": 0.9249,
+        "wrong_sent": 2,
+        "correct_escalated": 62,
+        "cost": 72.0
+      },
+      {
+        "threshold": 0.9265,
+        "wrong_sent": 2,
+        "correct_escalated": 63,
+        "cost": 73.0
+      },
+      {
+        "threshold": 0.9271,
+        "wrong_sent": 2,
+        "correct_escalated": 64,
+        "cost": 74.0
+      },
+      {
+        "threshold": 0.9286,
+        "wrong_sent": 2,
+        "correct_escalated": 65,
+        "cost": 75.0
+      },
+      {
+        "threshold": 0.9289,
+        "wrong_sent": 2,
+        "correct_escalated": 66,
+        "cost": 76.0
+      },
+      {
+        "threshold": 0.9301,
+        "wrong_sent": 2,
+        "correct_escalated": 68,
+        "cost": 78.0
+      },
+      {
+        "threshold": 0.9302,
+        "wrong_sent": 2,
+        "correct_escalated": 68,
+        "cost": 78.0
+      },
+      {
+        "threshold": 0.9306,
+        "wrong_sent": 2,
+        "correct_escalated": 69,
+        "cost": 79.0
+      },
+      {
+        "threshold": 0.9309,
+        "wrong_sent": 2,
+        "correct_escalated": 70,
+        "cost": 80.0
+      },
+      {
+        "threshold": 0.9311,
+        "wrong_sent": 2,
+        "correct_escalated": 71,
         "cost": 81.0
       },
       {
-        "threshold": 0.9616,
-        "wrong_sent": 0,
-        "correct_escalated": 82,
+        "threshold": 0.933,
+        "wrong_sent": 1,
+        "correct_escalated": 72,
+        "cost": 77.0
+      },
+      {
+        "threshold": 0.934,
+        "wrong_sent": 1,
+        "correct_escalated": 73,
+        "cost": 78.0
+      },
+      {
+        "threshold": 0.9358,
+        "wrong_sent": 1,
+        "correct_escalated": 75,
+        "cost": 80.0
+      },
+      {
+        "threshold": 0.9359,
+        "wrong_sent": 1,
+        "correct_escalated": 75,
+        "cost": 80.0
+      },
+      {
+        "threshold": 0.9363,
+        "wrong_sent": 1,
+        "correct_escalated": 76,
+        "cost": 81.0
+      },
+      {
+        "threshold": 0.9369,
+        "wrong_sent": 1,
+        "correct_escalated": 77,
         "cost": 82.0
       },
       {
-        "threshold": 0.962,
-        "wrong_sent": 0,
-        "correct_escalated": 83,
+        "threshold": 0.9371,
+        "wrong_sent": 1,
+        "correct_escalated": 78,
         "cost": 83.0
       },
       {
-        "threshold": 0.9632,
+        "threshold": 0.9377,
+        "wrong_sent": 1,
+        "correct_escalated": 79,
+        "cost": 84.0
+      },
+      {
+        "threshold": 0.9379,
+        "wrong_sent": 1,
+        "correct_escalated": 80,
+        "cost": 85.0
+      },
+      {
+        "threshold": 0.9382,
+        "wrong_sent": 1,
+        "correct_escalated": 81,
+        "cost": 86.0
+      },
+      {
+        "threshold": 0.9412,
+        "wrong_sent": 1,
+        "correct_escalated": 82,
+        "cost": 87.0
+      },
+      {
+        "threshold": 0.9422,
+        "wrong_sent": 1,
+        "correct_escalated": 83,
+        "cost": 88.0
+      },
+      {
+        "threshold": 0.9425,
+        "wrong_sent": 1,
+        "correct_escalated": 84,
+        "cost": 89.0
+      },
+      {
+        "threshold": 0.9432,
         "wrong_sent": 0,
         "correct_escalated": 84,
         "cost": 84.0
       },
       {
-        "threshold": 0.9673,
+        "threshold": 0.9443,
         "wrong_sent": 0,
         "correct_escalated": 85,
         "cost": 85.0
+      },
+      {
+        "threshold": 0.9457,
+        "wrong_sent": 0,
+        "correct_escalated": 86,
+        "cost": 86.0
+      },
+      {
+        "threshold": 0.9461,
+        "wrong_sent": 0,
+        "correct_escalated": 87,
+        "cost": 87.0
+      },
+      {
+        "threshold": 0.948,
+        "wrong_sent": 0,
+        "correct_escalated": 88,
+        "cost": 88.0
+      },
+      {
+        "threshold": 0.9483,
+        "wrong_sent": 0,
+        "correct_escalated": 89,
+        "cost": 89.0
+      },
+      {
+        "threshold": 0.9491,
+        "wrong_sent": 0,
+        "correct_escalated": 90,
+        "cost": 90.0
+      },
+      {
+        "threshold": 0.9495,
+        "wrong_sent": 0,
+        "correct_escalated": 91,
+        "cost": 91.0
+      },
+      {
+        "threshold": 0.9506,
+        "wrong_sent": 0,
+        "correct_escalated": 93,
+        "cost": 93.0
+      },
+      {
+        "threshold": 0.9509,
+        "wrong_sent": 0,
+        "correct_escalated": 94,
+        "cost": 94.0
+      },
+      {
+        "threshold": 0.9517,
+        "wrong_sent": 0,
+        "correct_escalated": 95,
+        "cost": 95.0
+      },
+      {
+        "threshold": 0.9518,
+        "wrong_sent": 0,
+        "correct_escalated": 97,
+        "cost": 97.0
+      },
+      {
+        "threshold": 0.9519,
+        "wrong_sent": 0,
+        "correct_escalated": 97,
+        "cost": 97.0
+      },
+      {
+        "threshold": 0.9527,
+        "wrong_sent": 0,
+        "correct_escalated": 98,
+        "cost": 98.0
+      },
+      {
+        "threshold": 0.954,
+        "wrong_sent": 0,
+        "correct_escalated": 100,
+        "cost": 100.0
+      },
+      {
+        "threshold": 0.9541,
+        "wrong_sent": 0,
+        "correct_escalated": 100,
+        "cost": 100.0
+      },
+      {
+        "threshold": 0.9543,
+        "wrong_sent": 0,
+        "correct_escalated": 101,
+        "cost": 101.0
+      },
+      {
+        "threshold": 0.9544,
+        "wrong_sent": 0,
+        "correct_escalated": 102,
+        "cost": 102.0
+      },
+      {
+        "threshold": 0.9551,
+        "wrong_sent": 0,
+        "correct_escalated": 103,
+        "cost": 103.0
+      },
+      {
+        "threshold": 0.956,
+        "wrong_sent": 0,
+        "correct_escalated": 104,
+        "cost": 104.0
+      },
+      {
+        "threshold": 0.9562,
+        "wrong_sent": 0,
+        "correct_escalated": 105,
+        "cost": 105.0
+      },
+      {
+        "threshold": 0.9566,
+        "wrong_sent": 0,
+        "correct_escalated": 106,
+        "cost": 106.0
+      },
+      {
+        "threshold": 0.9568,
+        "wrong_sent": 0,
+        "correct_escalated": 107,
+        "cost": 107.0
+      },
+      {
+        "threshold": 0.9577,
+        "wrong_sent": 0,
+        "correct_escalated": 108,
+        "cost": 108.0
+      },
+      {
+        "threshold": 0.9579,
+        "wrong_sent": 0,
+        "correct_escalated": 109,
+        "cost": 109.0
+      },
+      {
+        "threshold": 0.9585,
+        "wrong_sent": 0,
+        "correct_escalated": 110,
+        "cost": 110.0
+      },
+      {
+        "threshold": 0.9589,
+        "wrong_sent": 0,
+        "correct_escalated": 111,
+        "cost": 111.0
+      },
+      {
+        "threshold": 0.9598,
+        "wrong_sent": 0,
+        "correct_escalated": 113,
+        "cost": 113.0
+      },
+      {
+        "threshold": 0.96,
+        "wrong_sent": 0,
+        "correct_escalated": 114,
+        "cost": 114.0
+      },
+      {
+        "threshold": 0.9601,
+        "wrong_sent": 0,
+        "correct_escalated": 115,
+        "cost": 115.0
+      },
+      {
+        "threshold": 0.9605,
+        "wrong_sent": 0,
+        "correct_escalated": 116,
+        "cost": 116.0
+      },
+      {
+        "threshold": 0.9623,
+        "wrong_sent": 0,
+        "correct_escalated": 117,
+        "cost": 117.0
+      },
+      {
+        "threshold": 0.9697,
+        "wrong_sent": 0,
+        "correct_escalated": 118,
+        "cost": 118.0
+      },
+      {
+        "threshold": 0.973,
+        "wrong_sent": 0,
+        "correct_escalated": 119,
+        "cost": 119.0
       }
     ],
     "models": {
@@ -597,8 +863,8 @@
     }
   },
   "rationale": {
-    "answer_min_confidence": "lowest cost on the 97 calibration answers that pass the evidence gate, a wrong answer sent = 5 needless escalations: 7 of 12 wrong sent, 5 of 85 correct escalated; same choice for wrong_cost in [2, 3, 5]. The block-95%-of-wrong rule would give 0.9226 (escalates 54 correct answers)",
-    "evidence_min_score": "largest value that keeps >= 98% of the 49 answerable calibration questions (stops 13/16 unanswerable ones before the LLM call)",
+    "answer_min_confidence": "lowest cost on the 138 calibration answers that pass the evidence gate, a wrong answer sent = 5 needless escalations: 8 of 19 wrong sent, 16 of 119 correct escalated; same choice for wrong_cost in [5]. The block-95%-of-wrong rule would give 0.9432 (escalates 84 correct answers)",
+    "evidence_min_score": "largest value that keeps >= 98% of the 79 answerable calibration questions (stops 13/16 unanswerable ones before the LLM call)",
     "classifier_min_confidence": "best route accuracy (1.000) on the 111 calibration tickets over 0.30-0.95 (ties: lowest)"
   }
 }

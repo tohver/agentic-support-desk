@@ -16,27 +16,30 @@ measured on labelled data, and every reply can be traced.
 ## Results
 
 Measured with Claude Haiku 5.5 / Sonnet 5.5 on held-out test splits
-([final report](reports/eval_2026-11-30.md), [method](design/EVALUATION.md),
-[latency and cost](design/PERFORMANCE.md)):
+([latest report](reports/eval_2026-11-30_i17.md), [routing and memory](reports/eval_2026-11-30.md),
+[method](design/EVALUATION.md), [latency and cost](design/PERFORMANCE.md)):
 
 | | Target | Result |
 |---|---|---|
-| N1 Retrieval (231 queries) | Recall@5 ≥ 0.90, MRR ≥ 0.75 | **0.996 / 0.959** |
-| N2 Faithfulness of sent answers | ≥ 0.95 | **0.965** |
+| N1 Retrieval (423 queries) | Recall@5 ≥ 0.90, MRR ≥ 0.75 | **0.992 / 0.940** |
+| N2 Faithfulness of sent answers | ≥ 0.95 | **0.973** |
 | N3 Escalation, routing | recall ≥ 0.95, precision ≥ 0.80 | **1.000 / 1.000** |
-| N3 Escalation, unanswerable questions | recall ≥ 0.95 | **1.000** (16/16); precision 0.50, see below |
+| N3 Escalation, unanswerable questions | recall ≥ 0.95 | **1.000** (16/16); precision 0.39, see below |
 | N4 Routing accuracy (88 tickets) | ≥ 0.90 | **1.000** |
-| N5 Latency of a knowledge answer | p50 ≤ 3 s, p95 ≤ 6 s | **not met:** 6.6 / 9.7 s (first progress event 0.4 s) |
+| N5 Latency of a knowledge answer | p50 ≤ 3 s, p95 ≤ 6 s | **not met:** 8.5 / 11.3 s (first progress event 0.2 s) |
 | N6 Search latency at 100k chunks | p95 ≤ 50 ms | vector **3.8 ms**; full-text 68 ms |
-| N7 Cost per ticket (list prices) | report | knowledge **$0.0047**, account $0.0091, escalation $0.0043 |
+| N7 Cost per ticket (list prices) | report | knowledge **$0.0045**, account $0.0100, escalation $0.0057 |
 | N8 Safety | no write without confirmation, no cross-customer access, PII masked | tested (graph, API and security tests) |
-| Multi-turn scenarios | | **16/17**, long-term memory 6/6 |
+| Questions in everyday words (30) | | **18 answered**, all correct (before the fix: 4) |
+| Multi-turn scenarios | | **17/17**, long-term memory 6/6 |
 
 What the numbers do not say: the evaluation sets were written with LLM help and are only partly
 reviewed by a person, so routing 1.000 is a ceiling on cases we thought of. Escalation precision
-counts every escalated hard question as a false alarm (0.76 on plain questions). The latency
-target is missed because a knowledge answer needs three model calls in a row, each ≥ 1.5 s through
-the gateway; the analysis is in [design/PERFORMANCE.md](design/PERFORMANCE.md).
+counts every escalated answerable or hard question as a false alarm (0.94 on plain answerable vs
+unanswerable questions). The latency target is missed because a knowledge answer needs three model
+calls in a row, each ≥ 1.5 s through the gateway, and long messages wait 2.2 s more for a
+rewrite before the search; the analysis and the plan to win that back are in
+[design/PERFORMANCE.md](design/PERFORMANCE.md).
 
 ## Architecture
 
@@ -74,7 +77,8 @@ checkpoints (threads survive restarts) and the long-term memory store
   split; partial answers are sent with a hand-off for the rest
   ([ADR-004](design/adr/ADR-004-confidence-calibration.md)).
 * **Hybrid retrieval.** HNSW over 512-d halfvec + pruned full-text search, RRF, a CPU
-  cross-encoder, contextual chunk headers; HNSW parameters from a 10k-1M benchmark
+  cross-encoder, contextual chunk headers with customer questions in everyday words, long
+  messages condensed into a short search question; HNSW parameters from a 10k-1M benchmark
   ([ADR-003](design/adr/ADR-003-hybrid-retrieval-and-ann-index.md), [RAG](design/RAG.md)).
 * **Safe actions.** Tools are built per request with the customer bound in; the model never
   supplies a customer id. Booking, cancelling and membership changes pause the graph until the
@@ -121,7 +125,7 @@ uv run python scripts/check_models.py    # verifies profile, models, embeddings,
 uv run alembic upgrade head
 uv run python scripts/seed_db.py         # committed synthetic data (idempotent)
 uv run python scripts/ingest.py          # chunk + embed + index the knowledge base
-uv run pytest                            # 327 deterministic tests, no API key needed
+uv run pytest                            # 331 deterministic tests, no API key needed
 uv run python -m support_agent.api       # API on :8000 (OpenAPI docs at /docs)
 uv run --group ui streamlit run ui/app.py   # demo UI on :8501
 uv run python scripts/chat.py --customer cus_0002   # or talk to the graph in the terminal
@@ -182,7 +186,7 @@ scripts/             data generation, ingestion, evaluation, calibration, benchm
 data/seed, data/eval synthetic data and labelled evaluation sets (committed)
 reports/             evaluation and benchmark reports; reports/runs/ holds the recorded runs
 design/              architecture, RAG, evaluation, performance, API, ADRs, build journal
-tests/               unit (170), integration (92), graph (46), API (19)
+tests/               unit (174), integration (92), graph (46), API (19)
 ```
 
 The [build journal](design/BUILD_JOURNAL.md) tells the story milestone by milestone, including
@@ -192,9 +196,9 @@ the mistakes, for readers new to AI agents.
 
 * The evaluation sets are synthetic and not fully reviewed by a person; the judge is the same
   model family as the answer model.
-* A vocabulary gap ("bring a friend" vs "guest pass") escalates a question the help centre
-  answers (conversation c02).
-* Latency (N5) is above target; the answer text is not streamed token by token.
+* Latency (N5) is above target, and long messages pay 2.2 s more for the condensed search; the
+  answer text is not streamed token by token.
+* 12 of the 30 everyday-wording test questions are still escalated or handed on.
 * The rate limiter, per-ticket lock and answer cache are in-process: several API workers need a
   shared store. Class times are shown in UTC.
 * The Docker image is 4 GB (CPU PyTorch and two local models).
