@@ -5,8 +5,8 @@ decision was made. It is written for someone who is new to AI agents and does no
 technical terms yet. Each term is explained the first time it appears, and there is a short
 glossary at the end.
 
-Status (2026-11-30): all milestones (M0–M10) are finished. M0–M8 are merged into the main
-version on GitHub; M9 (tracing, speed and cost) and M10 (final polish) wait for review.
+Status (2026-11-30): all milestones (M0–M10) are finished and merged into the main version on
+GitHub.
 
 ---
 
@@ -705,8 +705,9 @@ Being honest about mistakes is part of good engineering:
   (M7, long-term memory) and #6 (M8, web API and demo). #4–#6 were built on top of each other, so
   after each merge the next pull request was pointed at the main version *before* the merged
   branch was deleted (the lesson from mistake 7).
-* #7 (M9, tracing, speed and cost) and #8 (M10, final polish; built on top of #7) are waiting for
-  your review. Since M10 every pull request also runs the automatic checks on GitHub (CI).
+* #7 (M9, tracing, speed and cost) and #8 (M10, final polish; built on top of #7) were merged the
+  same way: #8 was pointed at the main version after #7 was merged, then merged, then both
+  branches were deleted. Since M10 every pull request also runs the automatic checks on GitHub (CI).
 * Some files stay only on your computer and are never published: the specification (`docs/`), the old
   course code (`solution/`) and `.env` with the API keys.
 
