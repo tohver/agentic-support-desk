@@ -28,14 +28,14 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg://support:support@localhost:5432/support_test
       REQUIRE_TEST_DB: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Create the test database (same script as docker compose)
         env:
           PGPASSWORD: support
         run: psql -h localhost -U support -d support -v ON_ERROR_STOP=1 -f docker/db-init/01-extensions.sql
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10
         with:
           enable-cache: true
 
