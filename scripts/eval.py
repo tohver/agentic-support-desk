@@ -87,6 +87,25 @@ ROWS: dict[str, dict[str, Any]] = {
         "cfg": RetrievalConfig(),
         "reranker": "BAAI/bge-reranker-base",
     },
+    # I-5: the pruned full-text query (default) against the plain OR query of every lexeme
+    "sparse_full": {
+        "label": "   (sparse only, every query lexeme)",
+        "cfg": RetrievalConfig(use_dense=False, use_rerank=False, sparse_max_df=None),
+    },
+    "hybrid_full": {
+        "label": "   (hybrid, sparse with every query lexeme)",
+        "cfg": RetrievalConfig(use_rerank=False, sparse_max_df=None),
+    },
+    "hybrid_rerank_full": {
+        "label": "   (hybrid + rerank, sparse with every query lexeme)",
+        "cfg": RetrievalConfig(sparse_max_df=None),
+        "reranker": "cross-encoder/ms-marco-MiniLM-L6-v2",
+    },
+    "hybrid_rerank_df20": {
+        "label": "   (hybrid + rerank, sparse: rarest 6 lexemes with df <= 20 %)",
+        "cfg": RetrievalConfig(sparse_max_df=0.20, sparse_max_terms=6),
+        "reranker": "cross-encoder/ms-marco-MiniLM-L6-v2",
+    },
     "hybrid_rewrite": {
         "label": "6a. hybrid + query rewrite",
         "cfg": RetrievalConfig(use_rerank=False),
