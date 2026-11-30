@@ -244,7 +244,8 @@ async def test_retried_message_is_not_processed_twice(
     body = {"text": "How do I freeze my membership?", "message_id": "client-msg-1"}
     first = await client.post(f"/tickets/{ticket}/messages", json=body, headers=auth())
     second = await client.post(f"/tickets/{ticket}/messages", json=body, headers=auth())
-    assert first.json() == second.json()
+    replay = second.json()
+    assert first.json() | {"trace_id": None} == replay  # same result, no new run (no new trace)
     assert brain.called("TicketClassification") == 1
 
 
@@ -284,3 +285,16 @@ def test_redacting_filter_masks_arguments_and_exceptions() -> None:
     assert record.getMessage() == "mail [EMAIL]"
     assert record.exc_text is not None
     assert "4111" not in record.exc_text
+
+
+async def test_turn_metrics_and_trace_id(client: httpx.AsyncClient, auth: Auth) -> None:
+    ticket = await new_ticket(client, auth())
+    r = await client.post(
+        f"/tickets/{ticket}/messages", json={"text": "How do I freeze?"}, headers=auth()
+    )
+    trace_id = r.json()["trace_id"]
+    assert len(trace_id) == 32  # W3C / Langfuse format; also in every log line of the turn
+    text = (await client.get("/metrics")).text
+    assert 'support_node_seconds_count{node="knowledge"} 1.0' in text
+    assert "support_first_event_seconds_count 1.0" in text
+    assert 'support_turn_seconds_count{handled_by="knowledge"} 1.0' in text
