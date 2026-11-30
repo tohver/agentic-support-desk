@@ -24,6 +24,7 @@ from support_agent.evaluation.calibration import (
     precision_recall,
     reliability_bins,
 )
+from support_agent.graph.common import company_of
 from support_agent.graph.deps import GraphDeps
 from support_agent.graph.nodes.classifier import build_classifier
 from support_agent.graph.nodes.knowledge import KnowledgeAnswer, KnowledgePipeline, decide_knowledge
@@ -91,10 +92,18 @@ class AnswerRecord:
         )
 
     @property
+    def partial(self) -> bool:
+        """The model said the sources cover only part of the question (I-11)."""
+        return bool(self.answer and self.answer.get("fully_answered") is False)
+
+    @property
     def label(self) -> int | None:
-        """1 = correct and faithful (the target of the confidence model)."""
+        """1 = correct and faithful (the target of the confidence model). A partial answer is
+        only sent together with a hand-off for the rest, so it must be faithful, not complete."""
         if self.judge is None:
             return None
+        if self.partial:
+            return int(bool(self.judge["faithful"]))
         return int(bool(self.judge["correct"] and self.judge["faithful"]))
 
     def to_json(self) -> dict[str, Any]:
@@ -152,6 +161,7 @@ async def record_answers(
     """
     pipeline = KnowledgePipeline(deps)
     classifier = build_classifier(deps)
+    company = await company_of(deps.session_factory, deps.settings.default_tenant)
     rewriter = resilient(deps.small.with_structured_output(StandaloneQuestion))
     kb_language = deps.settings.kb_language
     sem = asyncio.Semaphore(concurrency)
@@ -173,6 +183,7 @@ async def record_answers(
             run = await pipeline.run(
                 query=query,
                 latest=question,
+                company=company,
                 classifier_confidence=conf,
                 evidence_gate=False,
                 ground_always=True,
@@ -230,20 +241,21 @@ def group_of(item: dict[str, Any]) -> str:
 
 def answer_metrics(records: Sequence[AnswerRecord], cal: Calibration) -> dict[str, Any]:
     decided = [(r, *r.decide(cal)) for r in records]
-    actions = ["answer", "clarify", "escalate", "handoff"]
+    actions = ["answer", "partial", "clarify", "escalate", "handoff"]
     table: dict[str, dict[str, int]] = {}
     sent_ok: dict[str, list[int]] = {}  # group -> [answers sent, of which correct and faithful]
     for r, action, _ in decided:
         group = group_of(r.item)
         table.setdefault(group, dict.fromkeys(actions, 0))[action] += 1
-        if action == "answer":
+        if action in ("answer", "partial"):
             counts = sent_ok.setdefault(group, [0, 0])
             counts[0] += 1
             counts[1] += int(r.label == 1)
-    answered = [r for r, a, _ in decided if a == "answer"]
+    answered = [r for r, a, _ in decided if a in ("answer", "partial")]  # text was sent
     judged = [r for r in answered if r.judge is not None]
     faithful = [bool(r.judge["faithful"]) for r in judged if r.judge]
-    correct = [bool(r.judge["correct"]) for r in judged if r.judge]
+    # completeness is only expected of full answers (a partial one hands the rest to a human)
+    correct = [bool(r.judge["correct"]) for r in judged if r.judge and not r.partial]
     facts = [
         f
         for r in judged
@@ -251,8 +263,8 @@ def answer_metrics(records: Sequence[AnswerRecord], cal: Calibration) -> dict[st
         for f in r.judge["facts_present"]
     ]
     unanswerable = [r.item["kind"] == "unanswerable" for r, _, _ in decided]
-    escalated = [a == "escalate" for _, a, _ in decided]
-    abstained = [a in ("escalate", "clarify") for _, a, _ in decided]
+    escalated = [a in ("escalate", "partial") for _, a, _ in decided]  # a human takes over
+    abstained = [a in ("escalate", "partial", "clarify") for _, a, _ in decided]
     precision, recall = precision_recall(escalated, unanswerable)
     _, abstain_recall = precision_recall(abstained, unanswerable)
     n_answerable = sum(1 for r in records if r.item["kind"] == "answerable")
@@ -265,6 +277,7 @@ def answer_metrics(records: Sequence[AnswerRecord], cal: Calibration) -> dict[st
         "actions": dict(sorted(table.items())),
         "sent_correct": dict(sorted(sent_ok.items())),
         "answered": len(answered),
+        "partial": sum(1 for _, a, _ in decided if a == "partial"),
         "wrong_sent": sum(1 for r in judged if r.label == 0),
         "faithfulness": sum(faithful) / len(faithful) if faithful else 0.0,
         "correctness": sum(correct) / len(correct) if correct else 0.0,

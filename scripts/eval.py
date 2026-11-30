@@ -674,8 +674,9 @@ def render_answers(res: dict[str, Any]) -> str:
         "",
         "Decisions on the test split:",
         "",
-        "| kind | answer | clarify | escalate | handoff | sent answers correct |",
-        "|---|---|---|---|---|---|",
+        "| kind | answer | partial + hand-off | clarify | escalate | handoff | "
+        "sent answers correct (partial: faithful) |",
+        "|---|---|---|---|---|---|---|",
     ]
     for kind, row in t["actions"].items():
         sent, ok = t["sent_correct"].get(kind, [0, 0])

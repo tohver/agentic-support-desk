@@ -31,7 +31,7 @@ class PreferenceKey(StrEnum):
 class StatedPreference(BaseModel):
     key: PreferenceKey
     value: str | None = Field(
-        description="short value in English, e.g. 'PulseFit Berlin Kreuzberg' or 'weekday "
+        description="short value in English, e.g. 'Berlin Kreuzberg club' or 'weekday "
         "evenings'; null if the customer withdraws an earlier preference"
     )
 
@@ -46,7 +46,7 @@ class TicketMemory(BaseModel):
     )
 
 
-SYSTEM = """You write the long-term memory of a closed PulseFit support ticket.
+SYSTEM = """You write the long-term memory of a closed customer-support ticket.
 
 Return:
 1. summary: one or two sentences in English about what the customer needed and the outcome

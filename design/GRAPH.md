@@ -24,7 +24,7 @@ flowchart TD
     TL --> AA
     KA -.->|needs account data| SUP
     AA -.->|pure how-to| SUP
-    KA -->|no evidence / policy / low confidence| ESC
+    KA -->|no evidence / policy / low confidence<br/>partial answer: sent + rest handed on| ESC
     AA -->|tool flagged / limit / repeated failure| ESC
     KA --> SAVE[persist<br/>ticket · messages · tags, one transaction]
     AA --> SAVE
@@ -60,7 +60,7 @@ The models describe and write; code decides (engineering rule 1).
 
 | # | Condition | Route |
 |---|---|---|
-| 1 | blocked account and an account-related topic | escalate (Trust & Safety) |
+| 1 | blocked account and an account-related topic or any account action | escalate (Trust & Safety) |
 | 2 | customer asks for a human | escalate |
 | 3 | critical urgency (classifier or platform) and negative/angry | escalate |
 | 4 | complex and angry | escalate |
@@ -121,6 +121,7 @@ See [ADR-005](adr/ADR-005-human-in-the-loop.md).
 | retrieval error, answer error, account LLM error | escalate with the reason |
 | no relevant article (top re-rank score below threshold) | escalate, no answer LLM call |
 | answer with unsupported sentences or low calibrated confidence | escalate, the answer is not sent |
+| the sources answer only part of the question | the answered part is sent, the rest is escalated with the usual hand-off |
 | groundedness check fails | treated as 0 % grounded (fail closed) |
 | message in another language than the KB | translated by the query builder before retrieval |
 | more than `MAX_TOOL_ROUNDS` tool rounds | escalate |

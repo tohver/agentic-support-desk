@@ -39,8 +39,8 @@ models run through a gateway (Claude Haiku 5.5 / Sonnet 5.5) with ~1.5 s per cal
 
 * N7 is reported per route (knowledge $0.0047, account $0.0091, escalation $0.0043 per ticket at
   list prices). N5 is **not** met (knowledge p50 6.6 s): three sequential model calls of ≥ 1.5 s
-  each. The groundedness check is one of them and has weight 0 in the confidence model (I-12);
-  it is either made informative or removed from the reply path in M10.
+  each. The groundedness check is one of them; in M9 it had weight 0 in the confidence model
+  (I-12). M10 made it informative (stricter prompt, weight 0.27), so it stays on the path.
 * Answer text is not streamed token by token; the first progress event arrives after ~0.4 s.
 * The answer cache, rate limiter and per-ticket lock are in-process: several API workers need a
   shared store (I-21).
