@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from support_agent.graph.state import GraphState, TurnState
 
@@ -31,6 +33,35 @@ def log_decision(state: GraphState, node: str, event: str, **data: Any) -> None:
     }
     # text logs show the JSON; the JSON formatter emits the fields as keys (+ trace id)
     log.info(json.dumps(record, default=str, ensure_ascii=False), extra={"fields": record})
+
+
+@dataclass(frozen=True)
+class Company:
+    """The tenant as the prompts name it (I-14: no brand in the code)."""
+
+    name: str
+    business: str = ""
+
+
+_COMPANIES: dict[str, Company] = {}
+
+
+async def company_of(session_factory: async_sessionmaker[AsyncSession], tenant_id: str) -> Company:
+    """Name and line of business from the tenant table (cached per process)."""
+    if tenant_id not in _COMPANIES:
+        from support_agent.db import models as m
+
+        async with session_factory() as session:
+            tenant = await session.get(m.Tenant, tenant_id)
+        business = str((tenant.policy or {}).get("business", "")) if tenant else ""
+        _COMPANIES[tenant_id] = Company(tenant.name if tenant else tenant_id, business)
+    return _COMPANIES[tenant_id]
+
+
+def for_company(prompt: str, company: Company) -> str:
+    """Fill `{company}` / `{business}` (str.replace: prompts may contain other braces)."""
+    business = f", {company.business}" if company.business else ""
+    return prompt.replace("{business}", business).replace("{company}", company.name)
 
 
 def turn_of(state: GraphState) -> TurnState:

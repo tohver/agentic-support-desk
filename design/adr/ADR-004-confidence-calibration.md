@@ -73,3 +73,18 @@ test result was seen; `design/EVALUATION.md` reports both rules. A cost rule sta
 trade-off directly and does not collapse when there are few wrong answers. The finding behind it
 stays: with today's signals the confidence model cannot see the remaining errors, so the evidence
 gate and the answer flags do the work.
+
+## Revision (2026-11-30, M10): an informative groundedness signal and more wrong answers
+
+Two changes made the confidence model useful instead of decorative:
+
+* The groundedness check got a stricter prompt (unstated conclusions, generalisations and
+  "the sources do not say" claims are unsupported). Same small model, same latency.
+* The calibration split got 60 more hard questions, so the fit sees 17 wrong answers instead of 2.
+
+Refit on the new run: weights (standardised) re-rank score 0.63, groundedness 0.27, classifier
+confidence 0.18, margin 0.13; none had to be dropped. The cost rule (unchanged, `wrong_cost = 5`)
+gives **0.790**. Test split: faithfulness 0.965 (N2 met), 2 wrong answers sent instead of 4 with
+the M6 calibration on the same answers, 5 correct answers escalated. Test ECE is 0.124 because the
+calibration split is now harder than the test split; the reliability diagram shows the model
+under-confident there. Details: `design/EVALUATION.md`, `reports/eval_2026-11-30.md`.

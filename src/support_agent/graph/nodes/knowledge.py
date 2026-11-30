@@ -14,7 +14,10 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from support_agent.graph.common import (
+    Company,
+    company_of,
     customer_block,
+    for_company,
     format_lines,
     log_decision,
     transcript,
@@ -35,7 +38,7 @@ from support_agent.rag.confidence import ConfidenceFeatures
 from support_agent.rag.grounding import GroundingCheck, GroundingResult, check_groundedness
 from support_agent.rag.retrieval import ContextBlock, RetrievalResult
 
-SYSTEM = """You are the PulseFit support assistant. Answer the customer's question using ONLY the
+SYSTEM = """You are the {company} support assistant. Answer the customer's question using ONLY the
 numbered sources.
 
 Rules:
@@ -46,6 +49,8 @@ Rules:
 - List the numbers of the sources you used in `cited_sources`.
 - answerable=false if the sources do not contain the answer (also when they only cover a related
   topic). Do not guess; write one sentence saying you will pass the question on.
+- fully_answered=false if the sources answer only part of what the customer asked: then answer
+  that part only and do not mention the rest (a colleague takes it over; the system says so).
 - needs_clarification=true only if the question is too vague to pick an answer; then write one
   short clarifying question as the answer.
 - policy_requires_human=true only if a source says staff or support must handle this case and the
@@ -61,6 +66,9 @@ class KnowledgeAnswer(BaseModel):
     answer: str = Field(description="the reply to the customer (or a clarifying question)")
     cited_sources: list[int] = Field(description="numbers of the sources used, e.g. [1, 3]")
     answerable: bool
+    fully_answered: bool = Field(
+        True, description="false if the sources answer only part of the question"
+    )
     needs_clarification: bool
     policy_requires_human: bool
     needs_account_data: bool
@@ -68,7 +76,7 @@ class KnowledgeAnswer(BaseModel):
 
 @dataclass(frozen=True)
 class KnowledgeDecision:
-    action: Literal["answer", "clarify", "escalate", "handoff"]
+    action: Literal["answer", "partial", "clarify", "escalate", "handoff"]
     reason: str
 
 
@@ -81,6 +89,10 @@ def decide_knowledge(
     if answer.needs_account_data:
         return KnowledgeDecision("handoff", "the answer needs the customer's account data")
     if answer.answerable and citations_valid and confidence >= min_confidence:
+        if not answer.fully_answered:  # I-11: send the covered part, a human takes the rest
+            return KnowledgeDecision(
+                "partial", f"KB answers only part of the question (confidence {confidence:.2f})"
+            )
         return KnowledgeDecision("answer", f"answered from the KB (confidence {confidence:.2f})")
     if answer.needs_clarification:
         return KnowledgeDecision("clarify", "the question is too vague to answer")
@@ -155,6 +167,7 @@ class KnowledgePipeline:
         *,
         query: str,
         latest: str,
+        company: Company,
         query_embedding: list[float] | None = None,
         history: str = "",
         first_name: str | None = None,
@@ -188,7 +201,8 @@ class KnowledgePipeline:
         )
         t1 = time.perf_counter()
         try:
-            answer = await self.answerer.ainvoke([SystemMessage(SYSTEM), HumanMessage(prompt)])
+            system = for_company(SYSTEM, company)
+            answer = await self.answerer.ainvoke([SystemMessage(system), HumanMessage(prompt)])
             if not isinstance(answer, KnowledgeAnswer):
                 raise TypeError(f"unexpected answer type {type(answer).__name__}")
         except Exception as exc:
@@ -299,6 +313,7 @@ def build_knowledge_agent(deps: GraphDeps) -> NodeFn:
         run = await pipeline.run(
             query=turn.standalone_query or turn.text,
             latest=turn.text,
+            company=await company_of(deps.session_factory, state["ticket"].tenant_id),
             query_embedding=turn.query_embedding,
             history=format_lines(history_lines, max_chars=300),
             first_name=first_name,
@@ -329,6 +344,16 @@ def build_knowledge_agent(deps: GraphDeps) -> NodeFn:
             patch["evidence"] = evidence_summary(run.result)
         if decision.action == "escalate":
             return {"turn": patch | {"escalation_trigger": decision.reason}}
+        if decision.action == "partial":
+            assert run.answer is not None
+            return {
+                "turn": patch
+                | {
+                    "escalation_trigger": decision.reason,
+                    "partial_reply": run.answer.answer,
+                    "citations": run.citations or [],
+                }
+            }
         if decision.action == "handoff":
             handoff = Handoff(
                 from_route=Route.KNOWLEDGE, to_route=Route.ACCOUNT, reason=decision.reason

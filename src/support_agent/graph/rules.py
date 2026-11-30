@@ -66,6 +66,14 @@ def decide_route(
             f"blocked account and a {c.issue_type} issue: needs a human review",
             "blocked_sensitive",
         )
+    # I-10: a blocked account gets no self-service account action, whatever the issue type
+    # (an app problem that needs the account went to the account agent before).
+    if c is not None and customer.blocked and c.requires_account_action:
+        return RouteDecision(
+            Route.ESCALATION,
+            "blocked account and an account action: needs a human review",
+            "blocked_sensitive",
+        )
     if c is not None and c.human_requested:
         return RouteDecision(Route.ESCALATION, "customer asked for a human", "human_requested")
     critical = c is not None and "critical" in (c.urgency, platform_urgency)
