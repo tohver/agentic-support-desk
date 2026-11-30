@@ -30,8 +30,12 @@ CONTEXT_CACHE = PROJECT_ROOT / "data" / "derived" / "chunk_contexts.jsonl"
 
 
 def make_contextualizer(cache: Path = CONTEXT_CACHE) -> CachedLLMContextualizer:
+    # Written once and stored, so the large model: header quality decides retrieval quality.
     return CachedLLMContextualizer(
-        lambda: resilient(chat_model(Tier.SMALL).with_structured_output(ChunkContext)), cache
+        lambda: resilient(
+            chat_model(Tier.LARGE, temperature=None).with_structured_output(ChunkContext)
+        ),
+        cache,
     )
 
 
