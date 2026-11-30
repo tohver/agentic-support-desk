@@ -36,6 +36,8 @@ DB_AVAILABLE = _db_available()
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    if os.environ.get("REQUIRE_TEST_DB") and not DB_AVAILABLE:  # CI must not skip silently
+        raise pytest.UsageError(f"REQUIRE_TEST_DB is set but {TEST_DATABASE_URL} is unreachable")
     skip = pytest.mark.skip(reason="PostgreSQL test database not reachable")
     for item in items:
         # integration, graph and API tests (real tool services, rolled-back transactions)
