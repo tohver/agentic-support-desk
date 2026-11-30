@@ -1,6 +1,6 @@
 # ADR-003: Hybrid retrieval with re-ranking; HNSW parameters by scale
 
-* Status: accepted (2026-11-28)
+* Status: accepted (2026-11-28), revised 2026-11-30 (pruned full-text query; everyday wording)
 * Evidence: [retrieval ablation](../RAG.md), [ANN benchmark](../../reports/ann_benchmark_2026-11-28.md)
 
 ## Context
@@ -68,6 +68,28 @@ from 0.875 to 0.786: the pruned query is a candidate generator for the re-ranker
 its own. Queries without a full-text match are still answered by the dense search. Raw numbers:
 `reports/fts_pruned_2026-11-30.json`. A BM25 extension (ParadeDB `pg_search`) remains the option
 if the remaining p95 matters.
+
+## Everyday wording (revised 2026-11-30)
+
+Customers who do not know the help centre's words ("bring a friend" for a guest pass) were
+escalated: their queries found the right article (Recall@5 0.76 on a new vocabulary-gap slice)
+but the re-ranker scored long chatty messages so low that none passed the evidence gate. Two
+changes, measured in [RAG](../RAG.md#everyday-wording-2026-11-30):
+
+1. **Customer questions in the contextual header** (doc2query): the large model writes three
+   questions per chunk in everyday words at ingestion time; they are embedded, indexed for
+   full-text search and seen by the re-ranker. No cost at query time. The header recipe has a
+   version that is part of the cache key and of the stored chunk hash, so a new recipe
+   re-contextualises every chunk.
+2. **Condensed search question:** messages longer than 12 words are rewritten into a short
+   standalone question by the small model (the same call as the follow-up rewrite and the
+   translation) before the search.
+
+Vocabulary-gap queries passing the gate: 0.00 → 0.68; production Recall@5 / MRR on 423 queries
+0.936 / 0.842 → 0.992 / 0.940. Rejected: a larger re-ranker (bge-reranker-base separates these
+queries no better and costs 2.3 s per query on CPU) and the dense cosine as the gate signal. Price:
++2.2 s p50 on long messages, because the search waits for the rewrite (I-23,
+[performance](../PERFORMANCE.md)).
 
 ## Consequences
 

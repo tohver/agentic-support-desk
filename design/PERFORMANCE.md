@@ -61,7 +61,8 @@ on), `_nocache` (prompt cache off), `_noprefetch` / `_prefetch` (A/B on the 41 q
 Cost per ticket includes the background memory consolidation (~$0.0001-0.0002 with Haiku); list
 prices, see above. The whole run (166 turns) cost $0.78, about $5 per 1,000 tickets of this mix.
 
-**N5 is not met** (knowledge p50 ≤ 3 s, p95 ≤ 6 s). Where the 6.6 s go, from the traces:
+**N5 is not met** (knowledge p50 ≤ 3 s, p95 ≤ 6 s; since the condensed search below, 8.5 / 11.3 s).
+Where the 6.6 s went in M9, from the traces:
 
 | Step (sequential) | p50 |
 |---|---|
@@ -96,6 +97,37 @@ check and calibrated confidence. Token streaming would show the first words at ~
 | Semantic answer cache | repeat pass + routing set | repeated questions: **2.3 s and $0.0003** instead of 6.6 s and $0.0049 (p50; 34 of the 35 repeats that reached the knowledge agent were hits, 6 were routed elsewhere because the classifier is not deterministic). In the routing set it hit 5 times, all genuine paraphrases ("How much does a personal training session cost?" / "How much is a personal training session?"; checked by hand). Kept, with the limits above. |
 | Pruned full-text query | ANN benchmark at 100k chunks + retrieval eval | p95 **1.9 s → 68 ms** (N6 target 50 ms: close, not met); retrieval quality unchanged after re-ranking ([ADR-003](adr/ADR-003-hybrid-retrieval-and-ann-index.md)). Kept. |
 | Query-embedding / retrieval caches (M3) | cache counters | the retrieval cache mostly serves the prefetch; exact repeats hit both. |
+
+### Condensed search for everyday wording (2026-11-30)
+
+Messages longer than 12 words are now rewritten into a short search question before the search
+(the fix for customers who describe their need in everyday words, see [RAG](RAG.md)). Same
+benchmark, now 198 messages because the answer set grew
+([report](../reports/performance_2026-11-30_i17.md)); compared on the 53 knowledge messages
+present in both runs:
+
+| Knowledge route p50 | before | after |
+|---|---|---|
+| short messages (16), not rewritten | 6.42 s | 6.34 s |
+| long messages (37), rewritten | 6.63 s | **8.82 s** |
+| query builder node | 0.41 s | 2.14 s |
+| knowledge node waiting for the search | 0.01 s | 1.24 s |
+
+Whole route: p50 / p95 **8.5 / 11.3 s** (was 6.6 / 9.7 s); cost per ticket unchanged ($0.0045).
+The rewrite (2.1 s) outlasts the classifier it runs beside (+0.4 s), and the search can only
+start after it, so the speculative search no longer finishes before the knowledge agent needs it
+(+1.2 s). Accepted for now: these customers went from 4 to 18 answered out of 30.
+
+**Open (I-23): win the 2.2 s back.** Proposal, in order of expected gain:
+
+1. Search with the original message at once, as before, and with the condensed question when the
+   rewrite returns; use the first result if its top score is already high (most long messages
+   that reuse the article's words) and wait for the second only otherwise. Expected: −1.2 s on
+   those messages; the switch score is calibrated like the evidence gate.
+2. Let the query builder return as soon as the classifier is done and finish the rewrite in the
+   background (the fan-out stops waiting for the slower call): −0.4 s.
+3. Ask the classifier for the search question as one more structured field instead of a second
+   Haiku call: one call less per message, but the routing suite has to be re-run.
 
 ### Limitations
 
