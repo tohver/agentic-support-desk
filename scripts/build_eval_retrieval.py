@@ -8,6 +8,13 @@ source = 2, other = 1). Rejected candidates are kept as hard negatives.
 Usage:
     uv run python scripts/build_eval_retrieval.py            # writes data/eval/retrieval.jsonl
     uv run python scripts/build_eval_retrieval.py --review   # also writes review/eval_retrieval.md
+    uv run python scripts/build_eval_retrieval.py --grow-gap # appends vocabulary-gap and
+                                                             # near-miss queries (I-17)
+
+`--grow-gap` keeps the existing (reviewed) items and appends, per article, one query that
+describes the need in everyday words without the article's terms ("bring a friend" for a guest
+pass) and one near-miss question on the same topic that the article does not answer. Both are
+labelled by the same judge; a near-miss the judge finds answered becomes `implicit`.
 """
 
 from __future__ import annotations
@@ -172,8 +179,9 @@ async def label(
                 query, config=RetrievalConfig(use_rerank=False, final_k=12)
             )
             candidates = [s for s in res.ranked_slugs if s in articles][:8]
-            if item.get("source") and item["source"] not in candidates:
-                candidates.append(item["source"])
+            for slug in (item.get("source"), item.get("near")):
+                if slug and slug not in candidates:
+                    candidates.append(slug)
             listing = "\n\n".join(
                 f"[{slug}] {articles[slug].title}\n"
                 + "\n".join(f"- {f}" for f in articles[slug].facts)
@@ -191,13 +199,56 @@ async def label(
             rel[item["source"]] = 2
         item["relevant_docs"] = rel
         item["hard_negatives"] = [s for s in candidates[:5] if s not in rel]
-        if item["type"] == "unanswerable" and rel:
+        if item["type"] in ("unanswerable", "near_miss") and rel:
             item["type"] = "implicit"  # answered by implication, e.g. list of payment methods
         item["judge_agreed_with_source"] = (
             item.get("source") in picked if item.get("source") else None
         )
 
     await asyncio.gather(*(one(i) for i in items))
+
+
+GAP_PROMPT = """You are a PulseFit gym member writing to support. You do not know the words the
+help centre uses. Write ONE message whose answer is in this help article.
+Article: {title}
+Facts:
+{facts}
+
+Describe your situation in everyday words. Do not use the article title's words or the
+distinctive terms of the facts (product, plan, feature or policy names): say what you want to do,
+the way a customer would (for example "bring a friend" instead of "guest pass", "pause my
+membership" instead of "freeze"). Ask about one specific fact."""
+
+NEAR_MISS_PROMPT = """You are a PulseFit gym member writing to support. Write ONE realistic
+question on the same topic as this help article that the article does NOT answer (a detail,
+situation or option it does not mention). Do not ask about anything listed in the facts.
+Article: {title}
+Facts:
+{facts}"""
+
+
+async def gen_gap(model: Any) -> list[dict[str, Any]]:
+    """Per article: one vocabulary-gap query and one near-miss question."""
+    sem = asyncio.Semaphore(8)
+
+    async def one(spec: Any, kind: str) -> dict[str, Any]:
+        facts = "\n".join(f"- {f}" for f in spec.facts)
+        prompt = GAP_PROMPT if kind == "vocabulary_gap" else NEAR_MISS_PROMPT
+        async with sem:
+            q = await model.ainvoke(prompt.format(title=spec.title, facts=facts))
+        assert isinstance(q, Query)
+        gap = kind == "vocabulary_gap"
+        return {
+            "query": q.query.strip(),
+            "type": kind,
+            "source": spec.slug if gap else None,
+            "near": None if gap else spec.slug,
+            "category": spec.category,
+            "history": [],
+        }
+
+    jobs = [(s, k) for s in OUTLINE for k in ("vocabulary_gap", "near_miss")]
+    return list(await asyncio.gather(*(one(s, k) for s, k in jobs)))
 
 
 def write_review(items: list[dict[str, Any]], path: Path) -> None:
@@ -243,7 +294,36 @@ def inject_typo(query: str, rng: random.Random) -> str:
     return " ".join(words)
 
 
-async def main(review: bool) -> int:
+def write_items(items: list[dict[str, Any]]) -> None:
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    with OUT.open("w", encoding="utf-8", newline="\n") as f:
+        for it in items:
+            f.write(json.dumps(it, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+async def grow_gap(writer: Any, judge: Any, retriever: Retriever, rewrite: Any) -> int:
+    items = [json.loads(line) for line in OUT.read_text(encoding="utf-8").splitlines() if line]
+    if any(it["type"] in ("vocabulary_gap", "near_miss") for it in items):
+        print("vocabulary-gap queries already present; nothing to do")
+        return 1
+    print("generating vocabulary-gap and near-miss queries ...")
+    new = await gen_gap(writer)
+    print(f"labelling {len(new)} queries ...")
+    await label(new, judge, retriever, rewrite)
+    start = len(items)
+    for i, it in enumerate(new, start + 1):
+        it["id"] = f"r{i:03d}"
+        it["reviewed"] = False
+    write_items(items + new)
+    kinds: dict[str, int] = {}
+    for it in new:
+        kinds[it["type"]] = kinds.get(it["type"], 0) + 1
+    disagree = sum(1 for it in new if it.get("judge_agreed_with_source") is False)
+    print(f"appended {len(new)} queries {kinds}; judge disagreed with source on {disagree}")
+    return 0
+
+
+async def main(review: bool, grow: bool) -> int:
     settings = get_settings()
     rng = random.Random(SEED)
     writer = resilient(chat_model(Tier.LARGE, temperature=None).with_structured_output(Query))
@@ -260,6 +340,8 @@ async def main(review: bool) -> int:
         "pulsefit",
         embedding_identity(settings_no_rerank),
     )
+    if grow:
+        return await grow_gap(writer, judge, retriever, rewrite)
 
     print("generating queries ...")
     items = await gen_queries(writer, rng)
@@ -283,10 +365,7 @@ async def main(review: bool) -> int:
     for i, it in enumerate(items, 1):
         it["id"] = f"r{i:03d}"
         it["reviewed"] = False
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    with OUT.open("w", encoding="utf-8", newline="\n") as f:
-        for it in items:
-            f.write(json.dumps(it, ensure_ascii=False, sort_keys=True) + "\n")
+    write_items(items)
     disagree = sum(1 for it in items if it.get("judge_agreed_with_source") is False)
     multi = sum(1 for it in items if len(it["relevant_docs"]) > 1)
     print(
@@ -302,4 +381,6 @@ async def main(review: bool) -> int:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--review", action="store_true")
-    sys.exit(run(main(p.parse_args().review)))
+    p.add_argument("--grow-gap", action="store_true", help="append vocabulary-gap queries (I-17)")
+    args = p.parse_args()
+    sys.exit(run(main(args.review, args.grow_gap)))
