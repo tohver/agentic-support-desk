@@ -29,7 +29,8 @@ def log_decision(state: GraphState, node: str, event: str, **data: Any) -> None:
         "event": event,
         "data": data,
     }
-    log.info(json.dumps(record, default=str, ensure_ascii=False))
+    # text logs show the JSON; the JSON formatter emits the fields as keys (+ trace id)
+    log.info(json.dumps(record, default=str, ensure_ascii=False), extra={"fields": record})
 
 
 def turn_of(state: GraphState) -> TurnState:

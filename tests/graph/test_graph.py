@@ -22,7 +22,8 @@ from support_agent.graph.runner import (
 )
 from support_agent.graph.state import IssueType, Outcome, Route
 from support_agent.graph.workflow import SupportGraph, build_graph
-from tests.graph.conftest import ANNA, CLARA, TicketFactory
+from support_agent.rag.answer_cache import AnswerCache
+from tests.graph.conftest import ANNA, BEN, CLARA, TicketFactory
 from tests.graph.fakes import Brain, StubKnowledge, answer, call, classification, reply
 from tests.integration.conftest import upcoming_bookings
 
@@ -503,3 +504,51 @@ async def test_knowledge_search_outage_escalates(
     knowledge.fail = True
     result = await send_message(graph, ticket(), "How do I freeze?")
     assert result.outcome == Outcome.ESCALATED
+
+
+# ------------------------------------------------------------------------------ performance (M9)
+
+
+@pytest.fixture
+def cached_graph(deps: GraphDeps) -> SupportGraph:
+    with_cache = dataclasses.replace(deps, answer_cache=AnswerCache(min_similarity=0.97))
+    return build_graph(with_cache, InMemorySaver())
+
+
+async def test_generic_answer_is_reused_for_the_next_customer(
+    cached_graph: SupportGraph, brain: Brain, ticket: TicketFactory
+) -> None:
+    brain.default_answer = answer(answer="Hi Anna! You can freeze for up to 60 days a year.")
+    first = await send_message(cached_graph, ticket(ANNA), "How long can I freeze my membership?")
+    second = await send_message(cached_graph, ticket(BEN), "How long can I freeze my membership?")
+    assert brain.called("KnowledgeAnswer") == 1  # the second ticket used the cache
+    assert first.reply == "Hi Anna! You can freeze for up to 60 days a year."
+    assert second.reply == "Hi Ben! You can freeze for up to 60 days a year."
+    assert second.outcome == Outcome.RESOLVED
+    assert [c.document_slug for c in second.citations] == ["freeze-membership"]
+
+
+async def test_answer_cache_is_not_used_inside_a_conversation(
+    cached_graph: SupportGraph, brain: Brain, ticket: TicketFactory
+) -> None:
+    await send_message(cached_graph, ticket(), "How long can I freeze my membership?")
+    t = ticket()
+    await send_message(cached_graph, t, "Do you have saunas?")  # stub search: same vector
+    await send_message(cached_graph, t, "How long can I freeze my membership?")
+    assert brain.called("KnowledgeAnswer") == 2  # follow-up depends on context: not cached
+
+
+async def test_escalated_answers_are_not_cached(
+    cached_graph: SupportGraph, brain: Brain, ticket: TicketFactory
+) -> None:
+    brain.answers.append(answer(answerable=False))
+    await send_message(cached_graph, ticket(), "Can I bring my dog?")
+    await send_message(cached_graph, ticket(), "Can I bring my dog?")
+    assert brain.called("KnowledgeAnswer") == 2
+
+
+async def test_query_builder_starts_the_search_early(
+    graph: SupportGraph, knowledge: StubKnowledge, ticket: TicketFactory
+) -> None:
+    await send_message(graph, ticket(), "How long can I freeze my membership?")
+    assert knowledge.prefetched == ["How long can I freeze my membership?"]
