@@ -11,7 +11,14 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from support_agent.db import models as m
-from support_agent.graph.common import format_lines, log_decision, transcript, turn_of
+from support_agent.graph.common import (
+    company_of,
+    for_company,
+    format_lines,
+    log_decision,
+    transcript,
+    turn_of,
+)
 from support_agent.graph.deps import GraphDeps, NodeFn
 from support_agent.graph.rules import SLA_LEVEL, TEAM_LABELS, compute_priority, select_team
 from support_agent.graph.state import (
@@ -25,7 +32,7 @@ from support_agent.graph.state import (
 from support_agent.llm import resilient
 from support_agent.tools.registry import SPECS
 
-SYSTEM = """You write internal hand-off notes for PulseFit support specialists. Be factual and
+SYSTEM = """You write internal hand-off notes for {company} support specialists. Be factual and
 short. Do not include e-mail addresses, phone numbers or payment details. Do not promise anything
 to the customer."""
 
@@ -39,6 +46,11 @@ REPLY = (
     "{greeting}I have passed your request to our {team} team, together with everything you told "
     "me, so you will not need to repeat it. A specialist will get back to you {response_time}. "
     "Your reference is {ticket_id}."
+)
+# after a partial KB answer (I-11): the answered part first, then the hand-off for the rest
+PARTIAL_REPLY = (
+    "{answer}\n\nFor the rest of your question, I have passed your request to our {team} team. "
+    "A specialist will get back to you {response_time}. Your reference is {ticket_id}."
 )
 
 
@@ -88,7 +100,10 @@ def build_escalation_agent(deps: GraphDeps) -> NodeFn:
             f"Actions taken: {actions or 'none'}\n\nConversation:\n{format_lines(history)}"
         )
         try:
-            note = await model.ainvoke([SystemMessage(SYSTEM), HumanMessage(prompt)])
+            company = await company_of(deps.session_factory, ticket.tenant_id)
+            note = await model.ainvoke(
+                [SystemMessage(for_company(SYSTEM, company)), HumanMessage(prompt)]
+            )
             if not isinstance(note, HandoffNote):
                 raise TypeError(type(note).__name__)
         except Exception as exc:  # template note: the hand-off must never fail
@@ -107,7 +122,9 @@ def build_escalation_agent(deps: GraphDeps) -> NodeFn:
             response_time=sla[level],
         )
         greeting = f"Thanks, {customer.first_name}. " if customer.first_name else ""
-        reply = REPLY.format(
+        template = PARTIAL_REPLY if turn.partial_reply else REPLY
+        reply = template.format(
+            answer=(turn.partial_reply or "").strip(),
             greeting=greeting,
             team=TEAM_LABELS.get(team, team),
             response_time=info.response_time,
