@@ -31,10 +31,15 @@ event: result     data: {...TurnResult...}
 
 `expired` (a confirmation came too late) and `error` end a stream instead of `result`. Progress
 comes from LangGraph's per-node updates; only a fixed list of node names and labels is sent, never
-node data. The answer text itself is not streamed token by token yet: the knowledge answer is a
+node data. The answer text itself is not streamed token by token: the knowledge answer is a
 structured output whose decision (send, escalate) is made after the whole answer and its
 groundedness check exist. Streaming the text before that decision would show customers answers
-that are then withdrawn; M9 measures whether a two-step approach is worth it (N5).
+that are then withdrawn. Measured in M9: the first progress event arrives after ~0.4 s (p50);
+token streaming would show the first words at ~4.5 s instead of 6.6 s
+([design/PERFORMANCE.md](PERFORMANCE.md)).
+
+Every result carries a `trace_id` (32 hex characters): the same id is in every JSON log line of
+the turn and is the Langfuse trace id when tracing is on.
 
 ## Security
 
