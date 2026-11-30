@@ -74,16 +74,17 @@ Every model call through the proxy takes at least ~1.5 s (Haiku p50 1.63 s for ~
 tokens), and the knowledge path makes three in a row. Two levers remain, both decided with the
 final evaluation (M10), not here:
 
-* the groundedness check currently has **weight 0** in the calibrated confidence model (I-12: it
-  marked every answer as supported). Either it is made informative or it leaves the reply path,
-  saving ~1.6 s;
+* the groundedness check had **weight 0** in the M6 calibration (I-12: it marked every answer as
+  supported), so removing it would have saved ~1.6 s for nothing. **Decided in M10:** a stricter
+  prompt made it informative (weight 0.27, it flagged all 5 wrong test answers), so it stays on
+  the reply path ([ADR-004](adr/ADR-004-confidence-calibration.md) revision);
 * answering speculatively in parallel with the classifier would save ~1.7 s but pays a Sonnet
   call for every account and escalation message (~45 % of the traffic).
 
 **Streaming (I-20).** Customers see the first progress event after 0.3-0.4 s (p95 < 0.9 s). The
 answer text is not streamed: it is a structured output that is sent or withdrawn only after its
 check and calibrated confidence. Token streaming would show the first words at ~4.5 s instead of
-6.6 s, but they could be withdrawn; not worth it while the check is on the path. Revisit with I-12.
+6.6 s, but they could be withdrawn; not worth it while the check is on the path. With the check now carrying signal (M10), this stays.
 
 ### What each lever changed
 
