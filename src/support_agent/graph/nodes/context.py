@@ -124,6 +124,10 @@ def build_query_builder(deps: GraphDeps) -> NodeFn:
         except Exception as exc:  # retrieval embeds again (or falls back) later
             log_decision(state, "query_builder", "embedding_failed", error=repr(exc)[:300])
             embedding = None
+        # Speculative search while the classifier runs: most tickets end in the knowledge agent,
+        # which then joins this search (local retrieval: costs CPU, not money).
+        if embedding is not None and deps.settings.retrieval_prefetch:
+            deps.knowledge.prefetch(query, query_embedding=embedding)
         log_decision(state, "query_builder", "built", rewritten=query != turn.text, query=query)
         return {"turn": {"standalone_query": query, "query_embedding": embedding}}
 

@@ -172,10 +172,17 @@ class StubKnowledge:
     def __init__(self) -> None:
         self.top_score = 0.92
         self.queries: list[str] = []
+        self.prefetched: list[str] = []
         self.fail = False
 
     async def embed_query(self, query: str) -> list[float]:
         return [0.1] * 8
+
+    async def kb_version(self) -> int:
+        return 1
+
+    def prefetch(self, query: str, *, query_embedding: list[float] | None = None) -> None:
+        self.prefetched.append(query)
 
     async def retrieve(
         self, query: str, *, query_embedding: list[float] | None = None

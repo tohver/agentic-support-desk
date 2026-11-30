@@ -6,7 +6,7 @@ re-ranking and calibrated confidence), performs account operations through custo
 human-in-the-loop confirmation, or escalates with a structured hand-off, and remembers customers
 across sessions.
 
-> Work in progress (M0–M8 done): observability, performance and the final polish are next.
+> Work in progress (M0–M9 done): the final polish is next.
 
 ## Stack
 
@@ -45,8 +45,8 @@ message → preprocess (PII mask, small talk) → classifier ║ context loader 
   fee), and the thread resumes in any process, also after a restart (PostgreSQL checkpointer).
 * **Bounded.** One hand-off between specialists, a tool-round limit, repeated-failure detection, and
   an evidence gate that escalates without calling the answer model when nothing relevant is found.
-* **Tested without an API key.** 40 graph tests run the real graph with scripted models; 151 unit,
-  90 integration and 18 API tests (including security cases) cover the rest.
+* **Tested without an API key.** 44 graph tests run the real graph with scripted models; 168 unit,
+  92 integration and 19 API tests (including security cases) cover the rest.
 
 Design, rules and failure handling: [design/GRAPH.md](design/GRAPH.md),
 [ADR-005](design/adr/ADR-005-human-in-the-loop.md). Try it in the terminal:
@@ -149,6 +149,29 @@ curl -s localhost:8000/tickets/$T -H "Authorization: Bearer $(uv run python scri
                                                               # another customer: 404
 ```
 
+## Observability and performance
+
+Every turn gets a `trace_id` that is returned to the client, written into every JSON log line and
+used as the trace id in Langfuse (self-hosted v4: `docker compose --profile tracing up -d`). A
+callback records node times, model calls with cached / uncached tokens and cost; Prometheus
+metrics at `/metrics` include latency per route and node, cost per turn and cache hit rates.
+
+Measured on 164 tickets with Claude Haiku 5.5 / Sonnet 5.5 (`scripts/benchmark_latency.py`):
+
+| Route | latency p50 / p95 | cost per ticket |
+|---|---|---|
+| knowledge answer | 6.6 / 9.7 s | $0.0047 |
+| account action | 7.1 / 10.6 s | $0.0091 |
+| escalation | 5.1 / 11.3 s | $0.0043 |
+| repeated question (answer cache) | 2.3 s | $0.0003 |
+
+Prompt caching cut the cost by 41 %, starting the knowledge search in parallel with the
+classifier saved ~0.9 s, and a pruned keyword query made full-text search at 100k chunks 28×
+faster (p95 1.9 s → 68 ms). The latency target (p50 ≤ 3 s) is not met: a knowledge answer needs
+three model calls of ≥ 1.5 s each, and one of them, the groundedness check, does not yet carry
+signal. Analysis and next steps: [design/PERFORMANCE.md](design/PERFORMANCE.md),
+[ADR-009](design/adr/ADR-009-observability-and-performance.md).
+
 ## Quick start (development)
 
 ```bash
@@ -164,6 +187,7 @@ uv run python scripts/eval.py --suite routing     # LLM evaluations (paid), then
 uv run python scripts/eval.py --suite answers
 uv run python scripts/calibrate.py       # fit confidence + thresholds (no API calls)
 uv run python scripts/eval.py --suite conversations  # multi-turn scenarios on a DB copy
+uv run python scripts/benchmark_latency.py   # latency and cost per route (paid, ~25 min)
 uv run pytest                            # deterministic tests, no API key needed
 uv run python scripts/chat.py            # talk to the agent graph (real models)
 uv run python -m support_agent.api       # API on :8000 (docs at /docs)
