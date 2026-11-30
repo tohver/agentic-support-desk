@@ -1,0 +1,278 @@
+{
+  "date": "2026-11-30",
+  "prompt_cache": true,
+  "config": {
+    "model_profile": "anthropic",
+    "model_small": "anthropic:claude-haiku-5-5",
+    "base_url_small": "https://gateway.example",
+    "model_large": "anthropic:claude-sonnet-5-5",
+    "base_url_large": "https://gateway.example",
+    "embedding_profile": "local",
+    "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512",
+    "reranker": "local:cross-encoder/ms-marco-MiniLM-L6-v2"
+  },
+  "prices": "Anthropic list prices (Claude API models overview and prompt-caching docs), checked 2026-11-30. Cache reads 0.1x input (Sonnet 5.5: $0.10), 5-minute cache writes 1.25x, 1-hour writes 2x. The Gateway proxy may bill differently. OpenAI models are not listed: no verified price, their cost is reported as n/a (tokens are still counted).",
+  "seconds": 422,
+  "summary": {
+    "turns": 41,
+    "messages": 41,
+    "confirmations": 0,
+    "routes": {
+      "account": {
+        "latency_s": {
+          "n": 6,
+          "p50": 7.658,
+          "p95": 8.327,
+          "mean": 7.629
+        },
+        "first_event_s": {
+          "n": 6,
+          "p50": 0.438,
+          "p95": 0.617,
+          "mean": 0.441
+        },
+        "llm_calls_mean": 4.33,
+        "cost_per_ticket_usd": {
+          "n": 6,
+          "p50": 0.011117,
+          "p95": 0.012402,
+          "mean": 0.011191
+        },
+        "cost_reply_usd": {
+          "n": 6,
+          "p50": 0.011028,
+          "p95": 0.012359,
+          "mean": 0.011075
+        },
+        "outcomes": {
+          "needs_info": 2,
+          "resolved": 4
+        }
+      },
+      "escalation": {
+        "latency_s": {
+          "n": 2,
+          "p50": 5.404,
+          "p95": 5.573,
+          "mean": 5.404
+        },
+        "first_event_s": {
+          "n": 2,
+          "p50": 0.557,
+          "p95": 0.723,
+          "mean": 0.557
+        },
+        "llm_calls_mean": 3.5,
+        "cost_per_ticket_usd": {
+          "n": 2,
+          "p50": 0.003034,
+          "p95": 0.003062,
+          "mean": 0.003034
+        },
+        "cost_reply_usd": {
+          "n": 2,
+          "p50": 0.00291,
+          "p95": 0.00299,
+          "mean": 0.00291
+        },
+        "outcomes": {
+          "escalated": 2
+        }
+      },
+      "knowledge": {
+        "latency_s": {
+          "n": 33,
+          "p50": 6.375,
+          "p95": 7.485,
+          "mean": 6.433
+        },
+        "first_event_s": {
+          "n": 33,
+          "p50": 0.431,
+          "p95": 0.801,
+          "mean": 0.459
+        },
+        "llm_calls_mean": 4.94,
+        "cost_per_ticket_usd": {
+          "n": 33,
+          "p50": 0.004924,
+          "p95": 0.00559,
+          "mean": 0.00469
+        },
+        "cost_reply_usd": {
+          "n": 33,
+          "p50": 0.004733,
+          "p95": 0.005417,
+          "mean": 0.004519
+        },
+        "outcomes": {
+          "resolved": 33
+        }
+      }
+    },
+    "nodes": {
+      "account": {
+        "n": 6,
+        "p50": 4.916,
+        "p95": 5.622,
+        "mean": 4.723
+      },
+      "classifier": {
+        "n": 41,
+        "p50": 1.698,
+        "p95": 2.256,
+        "mean": 1.749
+      },
+      "context_loader": {
+        "n": 41,
+        "p50": 0.467,
+        "p95": 0.814,
+        "mean": 0.503
+      },
+      "escalation": {
+        "n": 2,
+        "p50": 3.093,
+        "p95": 3.523,
+        "mean": 3.093
+      },
+      "knowledge": {
+        "n": 35,
+        "p50": 4.315,
+        "p95": 4.975,
+        "mean": 4.155
+      },
+      "memory_consolidation": {
+        "n": 41,
+        "p50": 0.001,
+        "p95": 0.001,
+        "mean": 0.001
+      },
+      "persist": {
+        "n": 41,
+        "p50": 0.019,
+        "p95": 0.041,
+        "mean": 0.022
+      },
+      "preprocess": {
+        "n": 41,
+        "p50": 0.001,
+        "p95": 0.003,
+        "mean": 0.002
+      },
+      "query_builder": {
+        "n": 41,
+        "p50": 0.427,
+        "p95": 0.773,
+        "mean": 0.463
+      },
+      "supervisor": {
+        "n": 41,
+        "p50": 0.002,
+        "p95": 0.007,
+        "mean": 0.003
+      },
+      "tools": {
+        "n": 6,
+        "p50": 0.791,
+        "p95": 0.964,
+        "mean": 0.791
+      }
+    },
+    "models": {
+      "anthropic:claude-haiku-5-5": {
+        "calls": 149,
+        "latency_s": {
+          "n": 149,
+          "p50": 1.592,
+          "p95": 2.268,
+          "mean": 1.641
+        },
+        "input_tokens": 202162,
+        "cache_read_share": 0.697,
+        "cache_write_tokens": 0,
+        "output_tokens": 11529,
+        "cost_usd": 0.0133
+      },
+      "anthropic:claude-sonnet-5-5": {
+        "calls": 47,
+        "latency_s": {
+          "n": 47,
+          "p50": 2.661,
+          "p95": 3.496,
+          "mean": 2.713
+        },
+        "input_tokens": 128697,
+        "cache_read_share": 0.511,
+        "cache_write_tokens": 16961,
+        "output_tokens": 7376,
+        "cost_usd": 0.2147
+      }
+    },
+    "fan_out": {
+      "nodes": [
+        "classifier",
+        "context_loader",
+        "query_builder"
+      ],
+      "sum_s": {
+        "n": 41,
+        "p50": 2.561,
+        "p95": 3.484,
+        "mean": 2.715
+      },
+      "wall_s": {
+        "n": 41,
+        "p50": 1.698,
+        "p95": 2.256,
+        "mean": 1.749
+      }
+    },
+    "repeat_pass": {
+      "first_latency_s": {
+        "n": 41,
+        "p50": 6.405,
+        "p95": 7.968,
+        "mean": 6.558
+      },
+      "repeat_latency_s": {
+        "n": 0
+      },
+      "first_cost_usd": {
+        "n": 41,
+        "p50": 0.004929,
+        "p95": 0.01187,
+        "mean": 0.005561
+      },
+      "repeat_cost_usd": {
+        "n": 0
+      },
+      "repeat_handled_by": {}
+    },
+    "confirm_latency_s": {
+      "n": 0
+    },
+    "caches": {
+      "cumulative_after_set": {
+        "answers_first": {
+          "query_embedding": [
+            0,
+            47
+          ],
+          "retrieval": [
+            34,
+            48
+          ],
+          "answer": [
+            0,
+            35
+          ]
+        }
+      }
+    },
+    "total_cost_usd": 0.228,
+    "n5": {
+      "knowledge_p50_s": 6.375,
+      "knowledge_p95_s": 7.485
+    }
+  }
+}
