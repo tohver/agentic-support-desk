@@ -552,3 +552,38 @@ async def test_query_builder_starts_the_search_early(
 ) -> None:
     await send_message(graph, ticket(), "How long can I freeze my membership?")
     assert knowledge.prefetched == ["How long can I freeze my membership?"]
+
+
+# ------------------------------------------------------------------------------ M10
+
+
+async def test_partial_answer_is_sent_and_the_rest_escalated(
+    graph: SupportGraph, brain: Brain, ticket: TicketFactory
+) -> None:
+    brain.answers.append(
+        answer(answer="You can freeze for up to 60 days a year.", fully_answered=False)
+    )
+    result = await send_message(
+        graph, ticket(), "How long can I freeze, and can I transfer my membership to my brother?"
+    )
+    assert result.outcome == Outcome.ESCALATED
+    assert result.reply is not None
+    assert result.reply.startswith("You can freeze for up to 60 days a year.")
+    assert "For the rest of your question" in result.reply
+    assert [c.document_slug for c in result.citations] == ["freeze-membership"]
+    assert result.escalation is not None
+    assert "only part of the question" in result.escalation.reason
+
+
+async def test_prompts_name_the_tenant_from_the_database(
+    graph: SupportGraph, brain: Brain, ticket: TicketFactory
+) -> None:
+    await send_message(graph, ticket(), "How long can I freeze my membership?")
+    systems = [
+        str(msgs[0].content)
+        for name, msgs in brain.calls
+        if name in ("TicketClassification", "KnowledgeAnswer")
+    ]
+    assert systems
+    assert all("PulseFit" in s and "{company}" not in s for s in systems)
+    assert "chain of fitness clubs" in systems[0]  # line of business from the tenant policy

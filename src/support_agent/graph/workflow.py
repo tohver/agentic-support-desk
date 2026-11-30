@@ -37,7 +37,7 @@ from support_agent.graph.nodes.escalation import build_escalation_agent
 from support_agent.graph.nodes.knowledge import after_specialist, build_knowledge_agent
 from support_agent.graph.nodes.memory import build_memory_consolidation
 from support_agent.graph.nodes.persist import build_persist
-from support_agent.graph.nodes.preprocess import preprocess
+from support_agent.graph.nodes.preprocess import build_preprocess
 from support_agent.graph.nodes.smalltalk import smalltalk_reply
 from support_agent.graph.nodes.supervisor import after_supervisor, build_supervisor
 from support_agent.graph.state import STATE_TYPES, GraphState
@@ -55,7 +55,7 @@ def build_graph(
     deps: GraphDeps, checkpointer: BaseCheckpointSaver[Any] | None = None
 ) -> SupportGraph:
     g = StateGraph[GraphState, None, GraphState, GraphState](GraphState)
-    g.add_node("preprocess", preprocess)
+    g.add_node("preprocess", build_preprocess(deps))
     g.add_node("smalltalk", smalltalk_reply)
     g.add_node("classifier", build_classifier(deps))
     g.add_node("context_loader", build_context_loader(deps))
