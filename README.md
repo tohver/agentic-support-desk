@@ -1,198 +1,203 @@
 # Agentic Support Desk
 
+[![CI](https://github.com/tohver/agentic-support-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/tohver/agentic-support-desk/actions/workflows/ci.yml)
+![Python 3.14](https://img.shields.io/badge/python-3.14-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 Production-style multi-agent customer support for **PulseFit**, a fictional fitness-club chain.
-A LangGraph supervisor classifies each ticket, then answers from the knowledge base (hybrid RAG with
-re-ranking and calibrated confidence), performs account operations through customer-bound tools with
-human-in-the-loop confirmation, or escalates with a structured hand-off, and remembers customers
-across sessions.
+A LangGraph supervisor reads each ticket and decides, in code, whether to answer it from the
+knowledge base (hybrid RAG with re-ranking and a calibrated confidence model), act on the
+customer's account through customer-bound tools with human-in-the-loop confirmation, or hand it
+to a person with a structured note. It remembers customers across tickets. Every decision is
+measured on labelled data, and every reply can be traced.
 
-> Work in progress (M0–M9 done): the final polish is next.
+![Demo: a knowledge answer with its sources, then a cancellation that waits for confirmation](design/img/ui_confirmation.png)
 
-## Stack
+## Results
 
-Python 3.14 · LangGraph 1.2 · LangChain 1.5 · PostgreSQL 18 + pgvector 0.8 (HNSW, full-text search,
-checkpointer, memory store) · SQLAlchemy 2.1 + Alembic · FastAPI · FastMCP 4 · sentence-transformers
-cross-encoder · Langfuse · Streamlit · Docker Compose · uv, ruff, mypy (strict), pytest.
+Measured with Claude Haiku 5.5 / Sonnet 5.5 on held-out test splits
+([final report](reports/eval_2026-11-30.md), [method](design/EVALUATION.md),
+[latency and cost](design/PERFORMANCE.md)):
 
-## Model connection profiles
-
-One variable selects how models are reached; all clients are built in `src/support_agent/llm.py`.
-
-| `MODEL_PROFILE` | Endpoint | Key |
+| | Target | Result |
 |---|---|---|
-| `vocareum` (default) | `https://openai.vocareum.com/v1` (OpenAI-compatible proxy) | `VOCAREUM_API_KEY` |
-| `openai` | OpenAI API (optional `OPENAI_BASE_URL`) | `OPENAI_API_KEY` |
-| `anthropic` | Anthropic API (optional `ANTHROPIC_BASE_URL`) for chat; embeddings via OpenAI key or local model | `ANTHROPIC_API_KEY` |
+| N1 Retrieval (231 queries) | Recall@5 ≥ 0.90, MRR ≥ 0.75 | **0.996 / 0.959** |
+| N2 Faithfulness of sent answers | ≥ 0.95 | **0.965** |
+| N3 Escalation, routing | recall ≥ 0.95, precision ≥ 0.80 | **1.000 / 1.000** |
+| N3 Escalation, unanswerable questions | recall ≥ 0.95 | **1.000** (16/16); precision 0.50, see below |
+| N4 Routing accuracy (88 tickets) | ≥ 0.90 | **1.000** |
+| N5 Latency of a knowledge answer | p50 ≤ 3 s, p95 ≤ 6 s | **not met:** 6.6 / 9.7 s (first progress event 0.4 s) |
+| N6 Search latency at 100k chunks | p95 ≤ 50 ms | vector **3.8 ms**; full-text 68 ms |
+| N7 Cost per ticket (list prices) | report | knowledge **$0.0047**, account $0.0091, escalation $0.0043 |
+| N8 Safety | no write without confirmation, no cross-customer access, PII masked | tested (graph, API and security tests) |
+| Multi-turn scenarios | | **16/17**, long-term memory 6/6 |
 
-Any tier can point at another provider: `MODEL_LARGE=anthropic:claude-sonnet-5-5`.
-Defaults: small `gpt-5.4-mini` / `claude-haiku-5-5`, large `gpt-5.5` / `claude-sonnet-5-5`;
-embeddings `text-embedding-3-small` or the local `snowflake-arctic-embed-m-v1.5`, both at 512 dims.
-The M6 evaluation ran on the `anthropic` profile with local embeddings
-([ADR-007](design/adr/ADR-007-model-tiering.md)).
+What the numbers do not say: the evaluation sets were written with LLM help and are only partly
+reviewed by a person, so routing 1.000 is a ceiling on cases we thought of. Escalation precision
+counts every escalated hard question as a false alarm (0.76 on plain questions). The latency
+target is missed because a knowledge answer needs three model calls in a row, each ≥ 1.5 s through
+the course proxy; the analysis is in [design/PERFORMANCE.md](design/PERFORMANCE.md).
 
-## Agent graph
+## Architecture
 
+```mermaid
+flowchart LR
+    CH[Channel / demo UI] -->|JWT, SSE| API[FastAPI<br/>auth · rate limit · idempotency]
+    API --> G
+    subgraph G[LangGraph turn]
+        direction TB
+        PRE[preprocess<br/>PII mask] --> FAN[classifier ║ context ║ query + early search]
+        FAN --> SUP{supervisor<br/>rules in code}
+        SUP --> KA[knowledge agent<br/>evidence gate · answer · groundedness · confidence]
+        SUP --> AA[account agent<br/>tools · confirmation interrupt]
+        SUP --> ESC[escalation<br/>team · SLA · hand-off note]
+    end
+    G --> PG[(PostgreSQL + pgvector<br/>app data · KB index · checkpoints · memory store)]
+    G -.-> LF[Langfuse traces]
+    API -.-> PROM[Prometheus /metrics]
+    MCP[MCP server] --> SVC[tool services]
+    AA --> SVC --> PG
 ```
-message → preprocess (PII mask, small talk) → classifier ║ context loader ║ query builder
-        → supervisor (11 routing rules in code) → knowledge agent | account agent ⇄ tools | escalation
-        → persist (ticket, messages, tags in one transaction) → memory consolidation (background)
-```
 
-* **The LLM describes, code decides.** The classifier returns structured fields; routing, priority,
-  escalation team and response time are Python rules with a logged reason.
-* **Human-in-the-loop.** Booking, cancelling and membership changes pause the graph with
-  `interrupt()`. The customer confirms a summary built by code from the account data (class, time,
-  fee), and the thread resumes in any process, also after a restart (PostgreSQL checkpointer).
-* **Bounded.** One hand-off between specialists, a tool-round limit, repeated-failure detection, and
-  an evidence gate that escalates without calling the answer model when nothing relevant is found.
-* **Tested without an API key.** 44 graph tests run the real graph with scripted models; 168 unit,
-  92 integration and 19 API tests (including security cases) cover the rest.
+One PostgreSQL holds the business data, the vector and full-text index, the LangGraph
+checkpoints (threads survive restarts) and the long-term memory store
+([ADR-002](design/adr/ADR-002-single-postgres.md)). The graph in detail:
+[design/GRAPH.md](design/GRAPH.md).
 
-Design, rules and failure handling: [design/GRAPH.md](design/GRAPH.md),
-[ADR-005](design/adr/ADR-005-human-in-the-loop.md). Try it in the terminal:
+## Design decisions
+
+* **The LLM describes, code decides.** The classifier returns structured fields; routing,
+  priority, team and response time are Python rules with a logged reason
+  ([ADR-001](design/adr/ADR-001-supervisor-pattern.md)).
+* **Calibrated answers.** A knowledge answer is sent only if a logistic model over retrieval score,
+  groundedness and classifier confidence clears a threshold chosen by a cost rule on a calibration
+  split; partial answers are sent with a hand-off for the rest
+  ([ADR-004](design/adr/ADR-004-confidence-calibration.md)).
+* **Hybrid retrieval.** HNSW over 512-d halfvec + pruned full-text search, RRF, a CPU
+  cross-encoder, contextual chunk headers; HNSW parameters from a 10k-1M benchmark
+  ([ADR-003](design/adr/ADR-003-hybrid-retrieval-and-ann-index.md), [RAG](design/RAG.md)).
+* **Safe actions.** Tools are built per request with the customer bound in; the model never
+  supplies a customer id. Booking, cancelling and membership changes pause the graph until the
+  customer confirms a summary built by code; writes are idempotent and audited
+  ([ADR-005](design/adr/ADR-005-human-in-the-loop.md)).
+* **Long-term memory** with code-enforced rules: newest preference wins, repeats merged by an
+  embedding pre-filter plus a small-model check, PII masked, retention limits
+  ([ADR-006](design/adr/ADR-006-long-term-memory.md)).
+* **Model tiering and profiles.** Small model for classification and checks, large for answers and
+  tools; one setting switches between OpenAI (direct or the course proxy) and Anthropic
+  ([ADR-007](design/adr/ADR-007-model-tiering.md)).
+* **Measured performance levers.** Prompt caching (-41 % cost), the search started in parallel
+  with the classifier (-0.9 s), a semantic cache for repeated questions (2.3 s, ~$0.0003), a
+  pruned full-text query (28× faster at 100k chunks)
+  ([ADR-009](design/adr/ADR-009-observability-and-performance.md)).
+* **MCP as an exposure layer** for external clients, identity from the verified token only
+  ([ADR-008](design/adr/ADR-008-mcp-as-exposure-layer.md)).
+
+## Observability
+
+Every turn gets a `trace_id` that is returned to the client, written into every JSON log line and
+used as the trace id in Langfuse (self-hosted v4, `docker compose --profile tracing up -d`).
+Prometheus metrics at `/metrics`: latency per route and node, tokens and cost per model, cost per
+turn, cache hit rates.
+
+![A turn in Langfuse: node spans, model calls with tokens, tool calls](design/img/langfuse_trace.png)
+
+## Quick start
+
+With Docker (database, setup, API on :8000, demo UI on :8501):
 
 ```bash
-uv run python scripts/chat.py --customer cus_0002      # interactive; y/n for confirmations
+cp .env.example .env          # set MODEL_PROFILE and its key (vocareum | openai | anthropic)
+docker compose up --build
+docker compose --profile tracing up -d    # optional: Langfuse on :3000
 ```
 
-## Quality and calibration
-
-Measured on held-out test splits of labelled sets (193 routing tickets, 155 knowledge questions
-incl. 40 hard ones) and 17 multi-turn scenarios, with Claude Haiku 5.5 / Sonnet 5.5:
-
-| | Result | Target |
-|---|---|---|
-| Route accuracy | **0.977** | ≥ 0.90 |
-| Multi-turn scenarios | **16/17** (memory 6/6) | |
-| Faithfulness of sent answers | **0.962** | ≥ 0.95 |
-| Unanswerable questions escalated | **15/15** | recall ≥ 0.95 |
-| Escalation recall (routing) | 0.931 | ≥ 0.95: one rule gap, explained |
-| Confidence calibration (ECE) | 0.078 (uncalibrated: 0.108) | |
-
-Answer / escalate decisions use a logistic model over measured signals and thresholds chosen on a
-separate calibration split, each with a written rule (`config/calibration.json`). The evaluation
-also shows its limits: with only 3 wrong answers to learn from, the confidence threshold catches
-none of the remaining errors; the evidence gate and the answer flags do the work. Details, misses
-and the changed threshold rule: [design/EVALUATION.md](design/EVALUATION.md),
-[ADR-004](design/adr/ADR-004-confidence-calibration.md).
-
-![reliability diagram](reports/reliability_2026-11-29.png)
-
-## Long-term memory
-
-When a ticket is resolved or escalated, a background step asks the small model for one summary
-and the customer's stated preferences (club, class, time, trainer, contact channel, language) and
-stores them in the LangGraph store on PostgreSQL. Code decides the rest: the newest statement of a
-preference wins, a withdrawn one is deleted, repeated tickets become one memory (an embedding
-pre-filter plus a small-model check: embeddings alone merged "yoga at Kreuzberg" with "yoga at
-Mitte"), personal data is masked, and memories expire (365 / 730 days) or can be erased.
-
-In the conversation suite a preference from an earlier ticket became the agent's search filter in
-2/2 control scenarios with memory and 0/2 without
-([ADR-006](design/adr/ADR-006-long-term-memory.md), [design/EVALUATION.md](design/EVALUATION.md)).
+For development:
 
 ```bash
-uv run python scripts/memory_maintenance.py   # consolidate idle tickets, delete expired memories
+docker compose up -d db                  # PostgreSQL 18 + pgvector
+uv sync --all-groups
+uv run python scripts/check_models.py    # verifies profile, models, embeddings, reranker
+uv run alembic upgrade head
+uv run python scripts/seed_db.py         # committed synthetic data (idempotent)
+uv run python scripts/ingest.py          # chunk + embed + index the knowledge base
+uv run pytest                            # 327 deterministic tests, no API key needed
+uv run python -m support_agent.api       # API on :8000 (OpenAPI docs at /docs)
+uv run --group ui streamlit run ui/app.py   # demo UI on :8501
+uv run python scripts/chat.py --customer cus_0002   # or talk to the graph in the terminal
 ```
 
-## Account tools and MCP
-
-Account operations live in one service layer (`src/support_agent/tools/services.py`) that enforces
-the tenant's policy in code and returns a structured result instead of raising. The same services
-are exposed two ways:
-
-* **LangGraph tools**, built per request with the authenticated customer bound in. The model never
-  supplies a customer id. Destructive tools are flagged for human-in-the-loop confirmation.
-* **MCP server** (FastMCP, Streamable HTTP) for external clients. The identity comes only from the
-  verified JWT: `uv run python -m support_agent.tools.mcp_server`.
-
-Every write is idempotent (idempotency key) and audited in `app.action_log` with before/after values
-in the same transaction.
-
-## Retrieval
-
-Hybrid search in PostgreSQL (HNSW over 512-d halfvec + full-text), Reciprocal Rank Fusion, a CPU
-cross-encoder re-ranker and contextual chunk headers. On 224 labelled, human-reviewed queries:
-**Recall@5 0.996, MRR 0.960** with OpenAI embeddings, **1.000 / 0.963** with the local
-`snowflake-arctic-embed-m-v1.5` (with query rewrite), ~0.4 s search latency (re-ranking dominates).
-Ablation, analysis and limitations: [design/RAG.md](design/RAG.md).
-
-Scale: an [ANN benchmark](reports/ann_benchmark_2026-11-28.md) (10k–1M vectors) shows HNSW at
-recall 0.99 in 1.4 ms at 100k vectors (12× faster than exact search) and the settings needed at 1M
-([ADR-003](design/adr/ADR-003-hybrid-retrieval-and-ann-index.md)). It also found that the full-text
-query does not yet scale to 100k chunks (tracked, with a measured fix).
-
-![recall vs latency](reports/ann/recall_latency_2026-11-28.png)
-
-## API and demo UI
-
-FastAPI with JWT customer identity, Server-Sent Events (progress per agent step, then the result),
-confirmation of account actions, per-customer rate limiting, Prometheus metrics and a Streamlit demo
-whose side panel shows the route, the reason, the sources and the tools behind each reply.
-Endpoints, the SSE format and the security tests: [design/API.md](design/API.md).
+Evaluations call real models and cost money (a full run is roughly $3-4 at list prices):
 
 ```bash
-cp .env.example .env          # one model profile (MODEL_PROFILE, key); EMBEDDING_PROFILE=local
-docker compose up --build     # database, setup (migrations, seed, index), API :8000, UI :8501
+uv run --group eval python scripts/eval.py --suite retrieval \
+    --rows dense,sparse,hybrid,dense_rerank,hybrid_rerank,hybrid_rerank_full  # no API calls
+uv run --group eval python scripts/eval.py --suite routing
+uv run --group eval python scripts/eval.py --suite answers
+uv run --group eval python scripts/calibrate.py                   # fit confidence + thresholds
+uv run --group eval python scripts/eval.py --suite conversations  # multi-turn, on a DB copy
+uv run --group eval python scripts/eval.py --suite memory
+uv run python scripts/benchmark_latency.py                        # latency and cost per route
+uv run python scripts/benchmark_ann.py                            # HNSW vs exact, 10k-1M vectors
 ```
 
-Manual demo with `curl` (bash; API on port 8000):
+Manual API demo with `curl` (bash):
 
 ```bash
 TOKEN=$(uv run python scripts/issue_token.py cus_0002)      # what a channel adapter would issue
 H="Authorization: Bearer $TOKEN"
-T=$(curl -s -X POST localhost:8000/tickets -H "$H" -H 'Content-Type: application/json' -d '{}'     | python -c "import sys, json; print(json.load(sys.stdin)['ticket_id'])")
-curl -N -X POST localhost:8000/tickets/$T/messages -H "$H" -H 'Accept: text/event-stream'      -H 'Content-Type: application/json' -d '{"text": "How much does it cost to freeze my membership?"}'
-curl -s -X POST localhost:8000/tickets/$T/messages -H "$H" -H 'Content-Type: application/json'      -d '{"text": "Please cancel my next class."}'          # outcome: awaiting_confirmation
-curl -s -X POST localhost:8000/tickets/$T/confirm -H "$H" -H 'Content-Type: application/json'      -d '{"approved": true}'                                  # resolved, booking cancelled
+T=$(curl -s -X POST localhost:8000/tickets -H "$H" -H 'Content-Type: application/json' -d '{}' \
+    | python -c "import sys, json; print(json.load(sys.stdin)['ticket_id'])")
+curl -N -X POST localhost:8000/tickets/$T/messages -H "$H" -H 'Accept: text/event-stream' \
+     -H 'Content-Type: application/json' -d '{"text": "How much does it cost to freeze my membership?"}'
+curl -s -X POST localhost:8000/tickets/$T/messages -H "$H" -H 'Content-Type: application/json' \
+     -d '{"text": "Please cancel my next class."}'           # outcome: awaiting_confirmation
+curl -s -X POST localhost:8000/tickets/$T/confirm -H "$H" -H 'Content-Type: application/json' \
+     -d '{"approved": true}'                                  # resolved, booking cancelled
 curl -s localhost:8000/tickets/$T -H "Authorization: Bearer $(uv run python scripts/issue_token.py cus_0001)"
                                                               # another customer: 404
 ```
 
-## Observability and performance
+## Model connection profiles
 
-Every turn gets a `trace_id` that is returned to the client, written into every JSON log line and
-used as the trace id in Langfuse (self-hosted v4: `docker compose --profile tracing up -d`). A
-callback records node times, model calls with cached / uncached tokens and cost; Prometheus
-metrics at `/metrics` include latency per route and node, cost per turn and cache hit rates.
+All clients are built in `src/support_agent/llm.py`; one variable selects the profile.
 
-Measured on 164 tickets with Claude Haiku 5.5 / Sonnet 5.5 (`scripts/benchmark_latency.py`):
-
-| Route | latency p50 / p95 | cost per ticket |
+| `MODEL_PROFILE` | Endpoint | Key |
 |---|---|---|
-| knowledge answer | 6.6 / 9.7 s | $0.0047 |
-| account action | 7.1 / 10.6 s | $0.0091 |
-| escalation | 5.1 / 11.3 s | $0.0043 |
-| repeated question (answer cache) | 2.3 s | $0.0003 |
+| `vocareum` (default) | `https://openai.vocareum.com/v1` (OpenAI-compatible course proxy) | `VOCAREUM_API_KEY` |
+| `openai` | OpenAI API (optional `OPENAI_BASE_URL`) | `OPENAI_API_KEY` |
+| `anthropic` | Anthropic API (optional `ANTHROPIC_BASE_URL`); embeddings via an OpenAI key or a local model | `ANTHROPIC_API_KEY` |
 
-Prompt caching cut the cost by 41 %, starting the knowledge search in parallel with the
-classifier saved ~0.9 s, and a pruned keyword query made full-text search at 100k chunks 28×
-faster (p95 1.9 s → 68 ms). The latency target (p50 ≤ 3 s) is not met: a knowledge answer needs
-three model calls of ≥ 1.5 s each, and one of them, the groundedness check, does not yet carry
-signal. Analysis and next steps: [design/PERFORMANCE.md](design/PERFORMANCE.md),
-[ADR-009](design/adr/ADR-009-observability-and-performance.md).
+Any tier can point at another provider (`MODEL_LARGE=anthropic:claude-sonnet-5-5`). The committed
+calibration and index were built with `anthropic` and local embeddings
+(`snowflake-arctic-embed-m-v1.5`, 512-d); another profile needs `ingest.py`, the routing and
+answer suites and `calibrate.py` again.
 
-## Quick start (development)
+## Repository
 
-```bash
-cp .env.example .env                     # fill in one profile
-docker compose up -d db                  # PostgreSQL 18 + pgvector
-uv sync --all-groups
-uv run python scripts/check_models.py    # verifies profile, models, embeddings, reranker
-uv run alembic upgrade head              # schemas app + kb
-uv run python scripts/seed_db.py         # load committed synthetic data (idempotent)
-uv run python scripts/ingest.py          # chunk + embed + index the knowledge base (incremental)
-uv run python scripts/eval.py --suite retrieval   # ablation report in reports/
-uv run python scripts/eval.py --suite routing     # LLM evaluations (paid), then:
-uv run python scripts/eval.py --suite answers
-uv run python scripts/calibrate.py       # fit confidence + thresholds (no API calls)
-uv run python scripts/eval.py --suite conversations  # multi-turn scenarios on a DB copy
-uv run python scripts/benchmark_latency.py   # latency and cost per route (paid, ~25 min)
-uv run pytest                            # deterministic tests, no API key needed
-uv run python scripts/chat.py            # talk to the agent graph (real models)
-uv run python -m support_agent.api       # API on :8000 (docs at /docs)
-uv run --group ui streamlit run ui/app.py   # demo UI on :8501
 ```
+src/support_agent/   api/ graph/ (state, rules, nodes) rag/ tools/ (services, registry, MCP)
+                     memory/ db/ observability/ evaluation/ llm.py config.py
+scripts/             data generation, ingestion, evaluation, calibration, benchmarks
+data/seed, data/eval synthetic data and labelled evaluation sets (committed)
+reports/             evaluation and benchmark reports; reports/runs/ holds the recorded runs
+design/              architecture, RAG, evaluation, performance, API, ADRs, build journal
+tests/               unit (170), integration (92), graph (46), API (19)
+```
+
+The [build journal](design/BUILD_JOURNAL.md) tells the story milestone by milestone, including
+the mistakes, for readers new to AI agents.
+
+## Known limitations
+
+* The evaluation sets are synthetic and not fully reviewed by a person; the judge is the same
+  model family as the answer model.
+* A vocabulary gap ("bring a friend" vs "guest pass") escalates a question the help centre
+  answers (conversation c02).
+* Latency (N5) is above target; the answer text is not streamed token by token.
+* The rate limiter, per-ticket lock and answer cache are in-process: several API workers need a
+  shared store. Class times are shown in UTC.
+* The Docker image is 4 GB (CPU PyTorch and two local models).
 
 ## License
 

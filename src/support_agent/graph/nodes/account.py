@@ -27,7 +27,14 @@ from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field, ValidationError
 
-from support_agent.graph.common import llm_history, log_decision, text_of, turn_of
+from support_agent.graph.common import (
+    company_of,
+    for_company,
+    llm_history,
+    log_decision,
+    text_of,
+    turn_of,
+)
 from support_agent.graph.deps import GraphDeps, NodeFn
 from support_agent.graph.state import (
     CustomerContext,
@@ -42,7 +49,7 @@ from support_agent.llm import cache_tail_kwargs, resilient
 from support_agent.tools.registry import SPECS, build_customer_tools
 from support_agent.tools.services import CustomerServices
 
-SYSTEM = """You are the PulseFit account assistant. You can read and change the CURRENT
+SYSTEM = """You are the {company} account assistant. You can read and change the CURRENT
 customer's account with the tools; they are already bound to this customer.
 
 Rules:
@@ -158,7 +165,7 @@ def account_tools(deps: GraphDeps, ticket: TicketInfo) -> list[BaseTool]:
     kb_tool = StructuredTool.from_function(
         coroutine=search_knowledge,
         name="search_knowledge",
-        description="Search PulseFit help articles (policies, fees, how-tos).",
+        description="Search the help-centre articles (policies, fees, how-tos).",
         metadata={"writes": False, "destructive": False},
     )
     return [*build_customer_tools(services, ticket.ticket_id), kb_tool]
@@ -204,10 +211,11 @@ def build_account_agent(deps: GraphDeps) -> NodeFn:
         )
         digest, history = llm_history(state["messages"], s.history_max_turns)
         context = _context(state, digest, deps.now().date().isoformat())
+        company = await company_of(deps.session_factory, state["ticket"].tenant_id)
         # static instructions first (cacheable across customers), per-request context after
         system = SystemMessage(
             content=[
-                {"type": "text", "text": SYSTEM},
+                {"type": "text", "text": for_company(SYSTEM, company)},
                 {"type": "text", "text": f"## Context\n{context}"},
             ]
         )
