@@ -172,8 +172,9 @@ async def record_answers(
             language = detect_language(question)
             t0 = time.perf_counter()
             query = question
-            if needs_rewrite([], language, kb_language):
-                query = await standalone_question(rewriter, [], question, translate_to=kb_language)
+            if needs_rewrite([], language, kb_language, question):
+                translate = kb_language if language not in (None, kb_language) else None
+                query = await standalone_question(rewriter, [], question, translate_to=translate)
             rewrite_ms = (time.perf_counter() - t0) * 1000
             cls = await classifier(
                 _classifier_state(item, deps.settings.default_tenant, deps.now())
