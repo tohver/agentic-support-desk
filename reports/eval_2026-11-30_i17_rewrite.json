@@ -1,0 +1,286 @@
+{
+  "retrieval": {
+    "suite": "retrieval",
+    "dataset": {
+      "file": "data/eval/retrieval.jsonl",
+      "queries": 423,
+      "answerable": 392,
+      "reviewed": 231
+    },
+    "config": {
+      "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512",
+      "chunks": 261
+    },
+    "rows": {
+      "hybrid_rerank": {
+        "label": "5. hybrid + rerank (MiniLM-L6 cross-encoder)",
+        "metrics": {
+          "recall@1": 0.8494897959183674,
+          "recall@5": 0.9795918367346939,
+          "recall@10": 0.9923469387755102,
+          "mrr": 0.9044885811467444,
+          "ndcg@10": 0.9060504808164752,
+          "n": 392.0,
+          "search_p50_ms": 1637.42,
+          "search_p95_ms": 2307.2779999999993
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 1.0,
+            "ndcg@10": 0.9957647412706355,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.8333333333333334,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 0.9583333333333334,
+            "mrr": 0.8888888888888888,
+            "ndcg@10": 0.8618001003451857,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.7974683544303798,
+            "recall@5": 0.9873417721518988,
+            "recall@10": 1.0,
+            "mrr": 0.8881856540084389,
+            "ndcg@10": 0.8783114498861817,
+            "n": 79.0
+          },
+          "keyword": {
+            "recall@1": 0.9583333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9791666666666666,
+            "ndcg@10": 0.9703570593439329,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.9591836734693877,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9795918367346939,
+            "ndcg@10": 0.9641349652479828,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 1.0,
+            "ndcg@10": 0.9985995497772939,
+            "n": 48.0
+          },
+          "vocabulary_gap": {
+            "recall@1": 0.6354166666666666,
+            "recall@5": 0.9375,
+            "recall@10": 0.9791666666666666,
+            "mrr": 0.7506200396825397,
+            "ndcg@10": 0.7870077439042178,
+            "n": 96.0
+          }
+        },
+        "top_score_answerable_p50": 0.9424028396606445,
+        "top_score_unanswerable": [
+          0.0,
+          0.0,
+          0.0001,
+          0.0002,
+          0.0002,
+          0.0229,
+          0.2432,
+          0.3151,
+          0.3557,
+          0.3913,
+          0.4033,
+          0.4103,
+          0.4589,
+          0.6174,
+          0.6429,
+          0.6747,
+          0.684,
+          0.7344,
+          0.7611,
+          0.7614,
+          0.7662,
+          0.777,
+          0.7908,
+          0.8326,
+          0.8676,
+          0.905,
+          0.9182,
+          0.9688,
+          0.9784,
+          0.9823,
+          0.9877
+        ],
+        "gate": {
+          "threshold": 0.6754,
+          "answerable_pass": 0.6607142857142857,
+          "unanswerable_pass": 0.4838709677419355,
+          "unanswerable_n": 31,
+          "by_type": {
+            "colloquial": 0.8958333333333334,
+            "followup": 0.75,
+            "implicit": 0.6455696202531646,
+            "keyword": 0.875,
+            "paraphrase": 0.9387755102040817,
+            "typo": 0.9166666666666666,
+            "vocabulary_gap": 0.15625
+          }
+        }
+      },
+      "hybrid_rerank_rewrite": {
+        "label": "6. hybrid + rerank (MiniLM) + query rewrite",
+        "metrics": {
+          "recall@1": 0.9030612244897959,
+          "recall@5": 0.9923469387755102,
+          "recall@10": 0.9948979591836735,
+          "mrr": 0.9402210884353741,
+          "ndcg@10": 0.9339537248228585,
+          "n": 392.0,
+          "search_p50_ms": 1493.19,
+          "search_p95_ms": 2413.572
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 1.0,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 1.0,
+            "ndcg@10": 0.9957647412706355,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.9583333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.96875,
+            "ndcg@10": 0.9566030831945316,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.8354430379746836,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9103375527426161,
+            "ndcg@10": 0.8970228369277415,
+            "n": 79.0
+          },
+          "keyword": {
+            "recall@1": 0.9583333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9791666666666666,
+            "ndcg@10": 0.9703570593439329,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.9795918367346939,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9897959183673469,
+            "ndcg@10": 0.9716670110934634,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9861111111111112,
+            "ndcg@10": 0.9868580455845234,
+            "n": 48.0
+          },
+          "vocabulary_gap": {
+            "recall@1": 0.7916666666666666,
+            "recall@5": 0.96875,
+            "recall@10": 0.9791666666666666,
+            "mrr": 0.8600694444444444,
+            "ndcg@10": 0.8638736026610845,
+            "n": 96.0
+          }
+        },
+        "top_score_answerable_p50": 0.9901542961597443,
+        "top_score_unanswerable": [
+          0.0,
+          0.0,
+          0.0001,
+          0.0002,
+          0.0002,
+          0.0423,
+          0.0597,
+          0.1214,
+          0.2214,
+          0.233,
+          0.353,
+          0.4364,
+          0.6246,
+          0.6602,
+          0.7079,
+          0.7208,
+          0.7344,
+          0.7611,
+          0.7614,
+          0.7634,
+          0.7662,
+          0.777,
+          0.7783,
+          0.905,
+          0.9614,
+          0.9656,
+          0.9694,
+          0.9736,
+          0.9798,
+          0.9823,
+          0.9913
+        ],
+        "gate": {
+          "threshold": 0.6754,
+          "answerable_pass": 0.8239795918367347,
+          "unanswerable_pass": 0.5483870967741935,
+          "unanswerable_n": 31,
+          "by_type": {
+            "colloquial": 1.0,
+            "followup": 1.0,
+            "implicit": 0.6455696202531646,
+            "keyword": 0.875,
+            "paraphrase": 0.9387755102040817,
+            "typo": 0.9791666666666666,
+            "vocabulary_gap": 0.6770833333333334
+          }
+        }
+      }
+    },
+    "costs": {
+      "query_tokens_avg": 28.0,
+      "embed_calls_per_query": 1,
+      "rewrite_calls_per_followup": 1,
+      "rewrite_p50_ms": 1526.9271000288427,
+      "query_embed_batch_ms_total": 64812.1470999904
+    },
+    "misses": {
+      "hybrid_rerank": [
+        "r202",
+        "r238",
+        "r290",
+        "r294",
+        "r308",
+        "r353",
+        "r362",
+        "r402"
+      ],
+      "hybrid_rerank_rewrite": [
+        "r310",
+        "r346",
+        "r370"
+      ]
+    },
+    "generated_at": "2026-11-30T20:21:14+00:00",
+    "model_profile": "anthropic"
+  },
+  "_rendered": {
+    "retrieval": "## Retrieval\n\nData set: `data/eval/retrieval.jsonl`: 423 queries, 392 answerable, 231 manually reviewed. Index: 261 chunks, embeddings `local:Snowflake/snowflake-arctic-embed-m-v1.5:512`. Document-level metrics.\n\n| Pipeline | Recall@1 | Recall@5 | Recall@10 | MRR | nDCG@10 | search p50 / p95 (ms) |\n|---|---|---|---|---|---|---|\n| 5. hybrid + rerank (MiniLM-L6 cross-encoder) | 0.849 | **0.980** | 0.992 | **0.904** | 0.906 | 1637.4 / 2307.3 |\n| 6. hybrid + rerank (MiniLM) + query rewrite | 0.903 | **0.992** | 0.995 | **0.940** | 0.934 | 1493.2 / 2413.6 |\n\nSearch latency excludes the query embedding call (computed once, ~28 tokens per query); rows 1-2 are in-memory numpy searches, so their latency is not comparable with the database rows.\n\n### Recall@5 by query type\n\n| Pipeline | colloquial | followup | implicit | keyword | paraphrase | typo | vocabulary_gap |\n|---|---|---|---|---|---|---|---|\n| hybrid_rerank | 1.00 | 0.96 | 0.99 | 1.00 | 1.00 | 1.00 | 0.94 |\n| hybrid_rerank_rewrite | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 0.97 |\n\n- `hybrid_rerank`: median top rerank score on answerable queries 0.942; on unanswerable queries [0.0, 0.0, 0.0001, 0.0002, 0.0002, 0.0229, 0.2432, 0.3151, 0.3557, 0.3913, 0.4033, 0.4103, 0.4589, 0.6174, 0.6429, 0.6747, 0.684, 0.7344, 0.7611, 0.7614, 0.7662, 0.777, 0.7908, 0.8326, 0.8676, 0.905, 0.9182, 0.9688, 0.9784, 0.9823, 0.9877] (input for the evidence gate in M6).\n- `hybrid_rerank_rewrite`: median top rerank score on answerable queries 0.990; on unanswerable queries [0.0, 0.0, 0.0001, 0.0002, 0.0002, 0.0423, 0.0597, 0.1214, 0.2214, 0.233, 0.353, 0.4364, 0.6246, 0.6602, 0.7079, 0.7208, 0.7344, 0.7611, 0.7614, 0.7634, 0.7662, 0.777, 0.7783, 0.905, 0.9614, 0.9656, 0.9694, 0.9736, 0.9798, 0.9823, 0.9913] (input for the evidence gate in M6).\n\n### Evidence gate (top re-rank score >= 0.6754)\n\nShare of queries that reach answer generation. Answerable: higher is better; unanswerable (31 queries): lower is better (the confidence model and the groundedness check still stand behind the gate).\n\n| Pipeline | answerable | unanswerable | colloquial | followup | implicit | keyword | paraphrase | typo | vocabulary_gap |\n|---|---|---|---|---|---|---|---|---|---|\n| hybrid_rerank | **0.661** | 0.484 | 0.90 | 0.75 | 0.65 | 0.88 | 0.94 | 0.92 | 0.16 |\n| hybrid_rerank_rewrite | **0.824** | 0.548 | 1.00 | 1.00 | 0.65 | 0.88 | 0.94 | 0.98 | 0.68 |\n\n### Change against the previous report\n\n- `hybrid_rerank`: Recall@5 +0.043, MRR +0.063\n"
+  }
+}
