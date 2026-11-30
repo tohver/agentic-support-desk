@@ -641,6 +641,57 @@ What happened on the way:
 
 ---
 
+## 8f. After M10: customers who use their own words
+
+The one conversation that still failed was a customer asking "can I bring a friend to train?".
+The help centre answers it, in an article about "guest passes". The system escalated it because
+the two texts share no words.
+
+First the problem was measured, not guessed. For every article a new test question was written
+that describes the need in everyday words ("my buddy wants to come work out with me"), plus
+questions on the same topics that the articles do *not* answer, as a control. A new number was
+added to the report: how many questions get past the **evidence gate** (the first check, which
+escalates a question at once if the best search score is too low). The result was striking: the
+right article was usually found, but not one of the 96 everyday questions passed the gate.
+
+Two fixes, each measured:
+
+* **Customer questions in the article index.** When the knowledge base is indexed, the large model
+  now writes three questions per article section the way a customer would ask them ("How many
+  friends can I bring to the gym each month?"). These are stored with the section, so the search
+  can match everyday words. (You pointed out that the small model would write poor
+  questions; the large one is used, and these are written once and kept.)
+* **A short search question for long messages.** The search step's scoring model judges long,
+  chatty messages harshly even against the right article. Messages longer than 12 words are now
+  rewritten into one short question before the search, by the same small-model call that already
+  translated other languages.
+
+The result: everyday questions passing the gate went from 0 % to 68 %. End to end, on 30 new test
+questions in everyday words, the old system answered 4 and the new one 18, all correctly; the
+"bring a friend" conversation now passes (17 of 17); the number of wrong answers sent did not
+grow. The price is time: long messages now wait about 2 seconds longer, because the search can
+only start after the rewrite. That was accepted, and a plan to win the time back is written down.
+
+What happened on the way:
+
+* **A threshold fitted on the wrong questions.** After the change, the automatic calibration
+  raised the evidence gate from 0.68 to 0.97, because the practice questions it learns from were
+  all neatly worded. That would have blocked exactly the customers the change was for. 60
+  everyday-wording questions were added to the practice and test sets, and the gate settled at
+  0.08.
+* **A fair "before" number.** To show the gain honestly, the old version (code, index and
+  thresholds) was put back for one run on the new questions, then the new version restored.
+* **A wrong explanation was caught before publishing.** Fewer hard questions were answered after
+  the change; the first explanation ("the short question loses part of the question") turned out
+  to be false when checked: the search scores had not dropped. The real cause was the refit, which
+  now trusts the answer check more.
+* **The project history was cleaned up.** The saved-version messages used a technical shorthand
+  ("feat(m4): ...") that is hard to read. All of them were rewritten to plain short sentences
+  ("Add vector index benchmark") before the repository is shown to anyone; the code itself was
+  checked to be identical.
+
+---
+
 ## 9. Mistakes made along the way (and what was learned)
 
 Being honest about mistakes is part of good engineering:
@@ -687,6 +738,12 @@ Being honest about mistakes is part of good engineering:
     checked for leftovers before a final measurement; the log line "N resumed" is the clue.
 16. **A prompt was improved by looking at the errors it should catch.** That makes its first
     score too good. The fair number is the one on new answers, which is what the report uses.
+17. **Saved-version messages were written in a code style nobody outside reads.** They were
+    rewritten into short plain sentences; new ones follow that style from the start.
+18. **A threshold was fitted on examples that did not contain the case being fixed.** A
+    calibration set has to include the kind of message a change is for, or the fit undoes it.
+19. **A plausible explanation was nearly published without a check.** Explanations of a result
+    are now checked against the data before they go into a document.
 
 ---
 
@@ -716,7 +773,7 @@ Being honest about mistakes is part of good engineering:
 
 | Milestone | What it adds |
 |---|---|
-| After M10 | Optional: a person reviews the evaluation sets; the "friend/guest" search gap; a shared store for running several API servers; a smaller Docker image; a faster reply path (fewer model calls in a row) |
+| After M10 | Optional: a person reviews the evaluation sets; win back the 2 seconds the short search question costs; a shared store for running several API servers; a smaller Docker image; a faster reply path (fewer model calls in a row) |
 
 ---
 
