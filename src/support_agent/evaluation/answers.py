@@ -237,7 +237,11 @@ async def record_answers(
 
 
 def group_of(item: dict[str, Any]) -> str:
-    return f"hard:{item['hard_type']}" if item["kind"] == "hard" else str(item["kind"])
+    if item["kind"] == "hard":
+        return f"hard:{item['hard_type']}"
+    if item.get("style") == "everyday":
+        return "answerable:everyday"
+    return str(item["kind"])
 
 
 def answer_metrics(records: Sequence[AnswerRecord], cal: Calibration) -> dict[str, Any]:
