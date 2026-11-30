@@ -189,6 +189,7 @@ class TurnState(BaseModel):
     escalation_trigger: str | None = None  # why a specialist/tool asked for a human
     escalation: EscalationInfo | None = None
     reply: str | None = None
+    partial_reply: str | None = None  # KB answer to part of the question; the rest is escalated
     outcome: Outcome | None = None
 
 

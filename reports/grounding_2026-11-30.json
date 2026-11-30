@@ -1,0 +1,46 @@
+{
+  "run": "answers_2026-11-29.jsonl",
+  "n": 110,
+  "wrong": 6,
+  "variants": {
+    "small, M6 prompt": {
+      "auc": 0.5584935897435898,
+      "wrong_flagged": 1,
+      "correct_flagged": 5,
+      "shares_of_wrong": {
+        "a032": 1.0,
+        "a148": 0.75,
+        "a150": 1.0,
+        "a152": 1.0,
+        "a162": 1.0,
+        "a166": 1.0
+      }
+    },
+    "small, strict prompt (production since M10)": {
+      "auc": 0.7996794871794872,
+      "wrong_flagged": 5,
+      "correct_flagged": 26,
+      "shares_of_wrong": {
+        "a032": 0.75,
+        "a148": 0.75,
+        "a150": 0.67,
+        "a152": 0.25,
+        "a162": 0.75,
+        "a166": 1.0
+      }
+    },
+    "large, strict prompt": {
+      "auc": 0.7868589743589743,
+      "wrong_flagged": 4,
+      "correct_flagged": 14,
+      "shares_of_wrong": {
+        "a032": 0.75,
+        "a148": 0.75,
+        "a150": 0.33,
+        "a152": 0.25,
+        "a162": 1.0,
+        "a166": 1.0
+      }
+    }
+  }
+}

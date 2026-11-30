@@ -5,8 +5,8 @@ decision was made. It is written for someone who is new to AI agents and does no
 technical terms yet. Each term is explained the first time it appears, and there is a short
 glossary at the end.
 
-Status (2026-11-30): milestones M0–M8 are merged into the main version on GitHub; M9 (tracing,
-speed and cost) is finished and waiting for review. M10 (final polish) is next.
+Status (2026-11-30): all milestones (M0–M10) are finished. M0–M8 are merged into the main
+version on GitHub; M9 (tracing, speed and cost) and M10 (final polish) wait for review.
 
 ---
 
@@ -585,6 +585,62 @@ revised ADR-003, `reports/performance_2026-11-30.md`.
 
 ---
 
+## 8e. Milestone M10: finishing touches and the final measurement
+
+Goal: fix the quality problems the earlier milestones had found, measure everything one last
+time on the final code, and make the project readable in five minutes.
+
+What was fixed first:
+
+* **The answer check learned to be strict.** M9 showed that the step which checks an answer
+  against the articles called every answer "supported", so it had no influence. Looking at the
+  wrong answers explained why: they did not invent numbers; they drew conclusions the articles do
+  not draw ("so your cancellation takes effect the month after"). The check now treats such
+  conclusions, "never/always" claims and "the articles don't say" claims as unsupported. On the
+  final test questions it flagged all five wrong answers (and, as a price, a quarter of the
+  correct ones, which the confidence model then weighs).
+* **More difficult practice questions.** The confidence model learns from wrong answers, and the
+  calibration questions had produced only two. 60 new tricky questions (half-answerable, wrong
+  assumption, almost-covered, needs two articles) were added to the calibration part only, so the
+  test part stays comparable. Now there were 17 wrong answers to learn from, and the check got a
+  real weight in the model.
+* **Half-answers.** When the articles answer only part of a question, the customer now gets that
+  part, and the rest goes to a colleague with the usual hand-over message.
+* **Blocked accounts** never get self-service account actions, whatever the topic.
+* **No company name in the code.** The prompts take the company's name and business from the
+  database, so another company could use the same system (one of the original requirements).
+
+The final measurement (all tests in all three languages): routing 88 of 88 test tickets right;
+96.5 % of the sent answers fully supported by the articles (goal: 95 %); every unanswerable
+question handed to a person; 16 of 17 conversations and all 6 memory scenarios passed. The honest
+part: the test sets were written by us with AI help, so a perfect routing score shows that the
+cases we thought of work, not that real customers would get the same result; two wrong answers
+still got through; five correct answers were handed to a person unnecessarily; and the speed goal
+from M9 is still missed.
+
+Making it readable:
+
+* **A new front page (README)** with the results table, an architecture diagram, screenshots of
+  the demo and of a trace in Langfuse, the main design decisions with links, and the limitations.
+* **Automatic checks on GitHub (CI):** every change runs the style checks, the type checks and all
+  327 tests against a real PostgreSQL database in GitHub's cloud. The badge on the front page
+  shows the result.
+* **Screenshots** are taken by a small script that drives a browser (Playwright with the
+  installed Edge), so they can be reproduced.
+
+What happened on the way:
+
+* **An old half-finished evaluation was picked up by mistake.** The answers evaluation can resume
+  an interrupted run from a "partial" file; one was left over from M6, so the first final run
+  mixed 155 old answers with 13 new ones. It was noticed from the count in the log, moved aside,
+  and the evaluation was run again from scratch.
+* **A display command stopped a running evaluation.** In PowerShell, "show only the first lines"
+  ends the program that produces them. Long runs now write to a log file instead.
+* **The database restarted once** while a copy of it was being made at the same time as the test
+  suite was running. Run alone, it worked; heavy database jobs now run one at a time.
+
+---
+
 ## 9. Mistakes made along the way (and what was learned)
 
 Being honest about mistakes is part of good engineering:
@@ -627,6 +683,10 @@ Being honest about mistakes is part of good engineering:
 14. **A fast keyword search was first measured with a small flaw** (unknown words counted as rare).
     The production version was measured again on the same benchmark before the numbers were
     written down.
+15. **A stale "resume" file mixed old results into a new run.** Resumable runs now have to be
+    checked for leftovers before a final measurement; the log line "N resumed" is the clue.
+16. **A prompt was improved by looking at the errors it should catch.** That makes its first
+    score too good. The fair number is the one on new answers, which is what the report uses.
 
 ---
 
@@ -645,16 +705,18 @@ Being honest about mistakes is part of good engineering:
   (M7, long-term memory) and #6 (M8, web API and demo). #4–#6 were built on top of each other, so
   after each merge the next pull request was pointed at the main version *before* the merged
   branch was deleted (the lesson from mistake 7).
+* #7 (M9, tracing, speed and cost) and #8 (M10, final polish; built on top of #7) are waiting for
+  your review. Since M10 every pull request also runs the automatic checks on GitHub (CI).
 * Some files stay only on your computer and are never published: the specification (`docs/`), the old
   course code (`solution/`) and `.env` with the API keys.
 
 ---
 
-## 11. What comes next
+## 11. What could come next
 
 | Milestone | What it adds |
 |---|---|
-| M10 | Final polish: the open quality issues (an informative groundedness check or none, partial answers, the blocked-customer rule, the "friend/guest" search gap), a final full evaluation, automatic tests on GitHub (CI), screenshots and the portfolio front page |
+| After M10 | Optional: a person reviews the evaluation sets; the "friend/guest" search gap; a shared store for running several API servers; a smaller Docker image; a faster reply path (fewer model calls in a row) |
 
 ---
 
