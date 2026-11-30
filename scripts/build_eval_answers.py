@@ -16,9 +16,15 @@ Hard slice (--add-hard): 40 questions of four types (partial, false premise, nea
 article) appended with new ids; see HARD_TYPES. --grow-hard N (M10, I-13) appends N more per
 type to the calibration split only: the confidence model had just 2-3 wrong answers to learn from.
 
+Everyday wording (--add-everyday N): N answerable questions written the way customers talk,
+without the help centre's terms ("bring a friend" for a guest pass), style "everyday", splits
+alternating. The other questions mostly reuse the article's words, so neither the evidence gate
+nor the confidence model saw this kind of message before.
+
 Usage:
     uv run python scripts/build_eval_answers.py [--review] [--keep-answerable] [--add-hard]
     uv run python scripts/build_eval_answers.py --grow-hard 15
+    uv run python scripts/build_eval_answers.py --add-everyday 60
 """
 
 from __future__ import annotations
@@ -265,6 +271,56 @@ async def gen_answerable(writer: Any, checker: Any, rng: random.Random) -> list[
     return list(await asyncio.gather(*(one(i, s) for i, s in enumerate(OUTLINE))))
 
 
+EVERYDAY = (
+    "You do not know the words the help centre uses. Describe your situation in everyday words "
+    "and avoid the article title's words and the distinctive terms of the facts (product, plan, "
+    "feature or policy names); say what you want to do, as a customer would."
+)
+
+
+async def gen_everyday(
+    writer: Any, checker: Any, rng: random.Random, n: int
+) -> list[dict[str, Any]]:
+    specs = rng.sample(list(OUTLINE), n)
+    sem = asyncio.Semaphore(8)
+
+    async def one(i: int, spec: ArticleSpec) -> dict[str, Any]:
+        facts = pick_facts(spec, i, rng)
+        lang = language_for(i)
+        listed = "\n".join(f"- {f}" for f in facts)
+        item: dict[str, Any] = {
+            "kind": "answerable",
+            "source": spec.slug,
+            "category": spec.category,
+            "language": lang,
+            "style": "everyday",
+            "required_facts": facts,
+        }
+        async with sem:
+            for _ in range(2):
+                q = await writer.ainvoke(
+                    "You are a member of PulseFit, a fitness-club chain, writing to support. "
+                    f"Write ONE message in {LANG[lang]} whose answer is given by these facts from "
+                    f"the help article '{spec.title}':\n{listed}\n{EVERYDAY} Do not ask about "
+                    "your own account data. Then write a short reference answer in English that "
+                    "uses only these facts."
+                )
+                assert isinstance(q, Question)
+                check = await checker.ainvoke(
+                    "Do these facts answer the customer's question, and is the question about "
+                    f"them?\nQuestion: {q.question}\nFacts:\n{listed}"
+                )
+                assert isinstance(check, AnswerCheck)
+                if check.answered and check.asks_about_selected:
+                    break
+            item["question"] = q.question.strip()
+            item["reference_answer"] = q.reference_answer.strip()
+            item["check_ok"] = check.answered and check.asks_about_selected
+        return item
+
+    return list(await asyncio.gather(*(one(i, s) for i, s in enumerate(specs))))
+
+
 async def gen_unanswerable(judge: Any, retriever: Retriever) -> list[dict[str, Any]]:
     articles = {s.slug: s for s in OUTLINE}
     sem = asyncio.Semaphore(8)
@@ -353,12 +409,34 @@ def load_answerable() -> list[dict[str, Any]]:
     return keep
 
 
-async def main(review: bool, keep_answerable: bool, add_hard: bool, grow_hard: int = 0) -> int:
+async def main(
+    review: bool, keep_answerable: bool, add_hard: bool, grow_hard: int = 0, everyday: int = 0
+) -> int:
     settings = get_settings()
     rng = random.Random(SEED)
 
     def large(schema: type[BaseModel]) -> Any:
         return resilient(chat_model(Tier.LARGE, temperature=None).with_structured_output(schema))
+
+    if everyday:
+        rows = [json.loads(line) for line in OUT.read_text(encoding="utf-8").splitlines() if line]
+        if any(r.get("style") == "everyday" for r in rows):
+            raise SystemExit("everyday questions already present")
+        print(f"kept {len(rows)} questions; writing {everyday} everyday questions ...")
+        extra = await gen_everyday(
+            large(Question), large(AnswerCheck), random.Random(SEED + 3), everyday
+        )
+        n = len(rows)
+        for i, it in enumerate(extra, 1):
+            split = "calibration" if i % 2 else "test"
+            it |= {"id": f"a{n + i:03d}", "reviewed": False, "split": split}
+        rows.extend(extra)
+        with OUT.open("w", encoding="utf-8", newline="\n") as f:
+            for it in rows:
+                f.write(json.dumps(it, ensure_ascii=False, sort_keys=True) + "\n")
+        flagged = sum(1 for it in extra if not it["check_ok"])
+        print(f"wrote {len(rows)} questions; {flagged} new ones flagged by the checker")
+        return 0
 
     if grow_hard:
         rows = [json.loads(line) for line in OUT.read_text(encoding="utf-8").splitlines() if line]
@@ -432,5 +510,6 @@ if __name__ == "__main__":
         "--add-hard", action="store_true", help="append the hard slice, keep everything else"
     )
     p.add_argument("--grow-hard", type=int, default=0, help="N more hard questions per type")
+    p.add_argument("--add-everyday", type=int, default=0, help="N questions in everyday words")
     a = p.parse_args()
-    sys.exit(run(main(a.review, a.keep_answerable, a.add_hard, a.grow_hard)))
+    sys.exit(run(main(a.review, a.keep_answerable, a.add_hard, a.grow_hard, a.add_everyday)))
