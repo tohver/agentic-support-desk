@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
-from support_agent.rag.chunking import chunk_markdown, count_tokens
+from support_agent.rag.chunking import ChunkDraft, chunk_markdown, count_tokens
 from support_agent.rag.fusion import lost_in_the_middle_order, reciprocal_rank_fusion
+from support_agent.rag.ingest import (
+    CONTEXT_VERSION,
+    CachedLLMContextualizer,
+    ChunkContext,
+    format_context,
+    stored_hash,
+)
+from support_agent.rag.query import needs_rewrite
 from support_agent.rag.retrieval import _LRU, compact_vector, normalise_query
 
 ARTICLE = """# Freezing your membership
@@ -105,3 +116,56 @@ def test_lru_evicts_and_tracks_hits() -> None:
 
 def test_normalise_query() -> None:
     assert normalise_query("  Reset   My PASSWORD ") == "reset my password"
+
+
+def _draft() -> ChunkDraft:
+    _, drafts = chunk_markdown("# Guest passes\n\n## Rules\n\nPlus members get two guest passes.")
+    return drafts[0]
+
+
+def test_context_includes_customer_questions() -> None:
+    text = format_context(" Guest pass rules. ", ["Can I bring a friend?", " ", "Who can come?"])
+    assert text == "Guest pass rules. Customers ask: Can I bring a friend? Who can come?"
+    assert format_context("Only context.", []) == "Only context."
+
+
+async def test_contextualizer_cache_is_versioned(tmp_path: Path) -> None:
+    calls: list[str] = []
+
+    class Model:
+        async def ainvoke(self, prompt: str) -> ChunkContext:
+            calls.append(prompt)
+            return ChunkContext(context="About guests.", questions=["Can I bring a friend?"])
+
+    cache = tmp_path / "contexts.jsonl"
+    # an entry of the old recipe (no "v") for an unrelated key is dropped on save
+    cache.write_text('{"key": "old", "context": "stale"}\n', encoding="utf-8")
+    ctx = CachedLLMContextualizer(Model, cache)
+    draft = _draft()
+    assert (
+        await ctx("Guest passes", "doc", draft)
+        == "About guests. Customers ask: Can I bring a friend?"
+    )
+    ctx.save()
+    rows = [json.loads(line) for line in cache.read_text(encoding="utf-8").splitlines()]
+    assert [r["v"] for r in rows] == [CONTEXT_VERSION]
+    again = CachedLLMContextualizer(Model, cache)
+    assert await again("Guest passes", "doc", draft) == rows[0]["context"]
+    assert len(calls) == 1
+    assert again.hits == 1
+
+
+def test_header_recipe_changes_the_stored_hash(monkeypatch: pytest.MonkeyPatch) -> None:
+    draft = _draft()
+    before = stored_hash("Guest passes", draft)
+    monkeypatch.setattr("support_agent.rag.ingest.CONTEXT_VERSION", CONTEXT_VERSION + 1)
+    assert stored_hash("Guest passes", draft) != before
+
+
+def test_long_messages_are_condensed() -> None:
+    short = "Can I bring a guest?"
+    chatty = "Hi there, my buddy wants to come and work out with me this weekend, is that okay?"
+    assert not needs_rewrite([], "en", "en", short)
+    assert needs_rewrite([], "en", "en", chatty)
+    assert needs_rewrite([], "de", "en", short)
+    assert needs_rewrite([("customer", "hi")], "en", "en", short)
