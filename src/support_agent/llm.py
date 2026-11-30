@@ -127,13 +127,30 @@ def _chat_anthropic_class() -> type[BaseChatModel]:
     from langchain_anthropic import ChatAnthropic
 
     class StructuredChatAnthropic(ChatAnthropic):
-        """ChatAnthropic adapted to Claude 5.x: no forced tool calls.
+        """ChatAnthropic adapted to Claude 5.x: no forced tool calls; prompt caching.
 
         LangChain's structured output forces a tool call, which Claude 5.5 models reject (forced
         `tool_choice` returns a 400) and which conflicts with adaptive thinking. The JSON-schema
         method uses constrained decoding instead, so the output always matches the schema.
         `bind_tools` downgrades a forced choice to "auto" for the same reason.
+
+        With `prompt_cache`, the first system block (the static instructions; nodes put
+        per-request context in a later block) gets a cache breakpoint, so tools + instructions
+        are read from the cache by every later request. `cache_tail=True` (bound per call by the
+        tool-loop agent) adds a breakpoint on the last message: each tool round then reads the
+        previous round's prompt. Prefixes below the model's minimum are simply not cached.
         """
+
+        prompt_cache: bool = False
+
+        def _get_request_payload(
+            self, input_: Any, *, stop: list[str] | None = None, **kwargs: Any
+        ) -> dict[str, Any]:
+            tail = bool(kwargs.pop("cache_tail", False))
+            payload: dict[str, Any] = super()._get_request_payload(input_, stop=stop, **kwargs)
+            if self.prompt_cache:
+                mark_prompt_cache(payload, tail=tail)
+            return payload
 
         def with_structured_output(
             self,
@@ -161,6 +178,31 @@ def _chat_anthropic_class() -> type[BaseChatModel]:
             return super().bind_tools(tools, tool_choice=tool_choice, **kwargs)
 
     return StructuredChatAnthropic
+
+
+EPHEMERAL = {"type": "ephemeral"}
+
+
+def mark_prompt_cache(payload: dict[str, Any], *, tail: bool) -> None:
+    """Add Anthropic cache breakpoints to a request payload (in place; at most two)."""
+    system = payload.get("system")
+    if isinstance(system, str) and system:
+        payload["system"] = [{"type": "text", "text": system, "cache_control": EPHEMERAL}]
+    elif isinstance(system, list) and system and isinstance(system[0], dict):
+        system[0] = {**system[0], "cache_control": EPHEMERAL}
+    if not tail or not payload.get("messages"):
+        return
+    last = payload["messages"][-1]
+    content = last.get("content")
+    if isinstance(content, str) and content:
+        last["content"] = [{"type": "text", "text": content, "cache_control": EPHEMERAL}]
+    elif isinstance(content, list) and content and isinstance(content[-1], dict):
+        content[-1] = {**content[-1], "cache_control": EPHEMERAL}
+
+
+def cache_tail_kwargs(model: BaseChatModel) -> dict[str, Any]:
+    """Bind kwargs that cache a growing tool-loop conversation (empty for other providers)."""
+    return {"cache_tail": True} if getattr(model, "prompt_cache", False) else {}
 
 
 def chat_model(
@@ -226,6 +268,7 @@ def chat_model(
             anthropic_params["reasoning_effort"] = claude_effort
         if temperature is not None and not _CLAUDE_5.match(spec.model):
             anthropic_params["temperature"] = temperature
+        anthropic_params["prompt_cache"] = settings.prompt_cache
         return _chat_anthropic_class()(**anthropic_params, **kwargs)
 
     # Any other LangChain provider ("google_genai:...", "mistralai:...", ...): its integration
