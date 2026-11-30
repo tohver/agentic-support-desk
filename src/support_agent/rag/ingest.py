@@ -41,7 +41,17 @@ async def no_context(title: str, document: str, chunk: ChunkDraft) -> str:
 
 class ChunkContext(BaseModel):
     context: str = Field(description="one sentence, max 30 words")
+    questions: list[str] = Field(
+        default_factory=list,
+        description="3 short customer questions in everyday words that this chunk answers",
+    )
 
+
+# Version of the header recipe: part of the cache key and of the stored chunk hash, so a new
+# recipe re-contextualises and re-embeds every chunk on the next incremental ingest.
+# v2 (I-17): customer questions in everyday words (doc2query), because the re-ranker scored
+# "bring a friend" 0.00 against the guest-pass article.
+CONTEXT_VERSION = 2
 
 CONTEXT_PROMPT = """<document title="{title}">
 {document}
@@ -50,13 +60,19 @@ Here is a chunk from the document, section "{section}":
 <chunk>
 {chunk}
 </chunk>
-Write one short sentence (max 30 words) that situates this chunk within the document, to improve
-search retrieval of the chunk (mention the topic, the product/plan and the situation it covers).
-Answer only with the sentence."""
+1. context: one short sentence (max 30 words) that situates this chunk within the document, to
+   improve search retrieval of the chunk (mention the topic, the product/plan and the situation it
+   covers).
+2. questions: three short questions a customer could type that this chunk answers. Customers do
+   not know the help centre's terms: describe the situation in everyday words and avoid the
+   chunk's own product, feature and policy names (for example "the machine kept my card" rather
+   than "card retention"). Only questions the chunk really answers."""
+
+QUESTIONS_LABEL = "Customers ask:"
 
 
 class CachedLLMContextualizer:
-    """Contextual retrieval headers from the small model, cached in a JSONL file by input hash.
+    """Contextual retrieval headers from an LLM, cached in a JSONL file by input hash.
 
     The cache file is committed, so a fresh clone re-ingests without calling the LLM and the
     evaluation numbers stay reproducible.
@@ -67,11 +83,13 @@ class CachedLLMContextualizer:
         self._model: object | None = None
         self.cache_path = cache_path
         self._cache: dict[str, str] = {}
+        self._version: dict[str, int] = {}
         if cache_path.exists():
             for line in cache_path.read_text(encoding="utf-8").splitlines():
                 if line:
                     row = json.loads(line)
                     self._cache[row["key"]] = row["context"]
+                    self._version[row["key"]] = int(row.get("v", 1))
         self._sem = asyncio.Semaphore(concurrency)
         self._new: dict[str, str] = {}
         self.hits = 0
@@ -79,7 +97,8 @@ class CachedLLMContextualizer:
 
     @staticmethod
     def key(title: str, chunk: ChunkDraft) -> str:
-        return hashlib.sha256(f"{title}\n{chunk.content_hash}".encode()).hexdigest()[:24]
+        raw = f"v{CONTEXT_VERSION}\n{title}\n{chunk.content_hash}"
+        return hashlib.sha256(raw.encode()).hexdigest()[:24]
 
     async def __call__(self, title: str, document: str, chunk: ChunkDraft) -> str:
         k = self.key(title, chunk)
@@ -95,20 +114,35 @@ class CachedLLMContextualizer:
                     title=title, document=document, section=chunk.section_path, chunk=chunk.text
                 )
             )
-        raw = result.context if isinstance(result, ChunkContext) else str(result)
-        context = raw.strip()
+        context = (
+            format_context(result.context, result.questions)
+            if isinstance(result, ChunkContext)
+            else str(result).strip()
+        )
         self._cache[k] = self._new[k] = context
+        self._version[k] = CONTEXT_VERSION
         return context
 
     def save(self) -> None:
+        """Write the cache; entries of an older header recipe are dropped."""
         if not self._new:
             return
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        rows = sorted(self._cache.items())
+        rows = sorted(
+            (k, v) for k, v in self._cache.items() if self._version.get(k) == CONTEXT_VERSION
+        )
         with self.cache_path.open("w", encoding="utf-8", newline="\n") as f:
             for k, v in rows:
-                f.write(json.dumps({"key": k, "context": v}, ensure_ascii=False) + "\n")
+                row = {"key": k, "context": v, "v": CONTEXT_VERSION}
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
         self._new.clear()
+
+
+def format_context(context: str, questions: list[str]) -> str:
+    """The situating sentence plus the customer questions, as stored in the header."""
+    asked = " ".join(q.strip() for q in questions if q.strip())
+    context = context.strip()
+    return f"{context} {QUESTIONS_LABEL} {asked}" if asked else context
 
 
 def contextual_header(title: str, chunk: ChunkDraft, context: str) -> str:
@@ -117,8 +151,10 @@ def contextual_header(title: str, chunk: ChunkDraft, context: str) -> str:
 
 
 def stored_hash(title: str, chunk: ChunkDraft) -> str:
-    """Change detector for a chunk: title (part of the header) + section path + text."""
-    return hashlib.sha256(f"{title}\n{chunk.content_hash}".encode()).hexdigest()
+    """Change detector for a chunk: header recipe + title (part of the header) + section path +
+    text."""
+    raw = f"v{CONTEXT_VERSION}\n{title}\n{chunk.content_hash}"
+    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 def embedding_text(header: str, text: str) -> str:
