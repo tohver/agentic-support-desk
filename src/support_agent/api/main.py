@@ -20,15 +20,30 @@ from support_agent.api.routes import router
 from support_agent.api.service import AppServices
 from support_agent.compat import use_selector_loop_policy
 from support_agent.config import get_settings
+from support_agent.graph.deps import GraphDeps
 from support_agent.observability.logging import configure_logging
+from support_agent.observability.tracing import flush_langfuse, langfuse_enabled
 
 log = logging.getLogger(__name__)
+
+
+def cache_stats(deps: GraphDeps) -> dict[str, tuple[int, int]]:
+    """(hits, misses) of the in-process caches, read at scrape time."""
+    out: dict[str, tuple[int, int]] = {}
+    knowledge = deps.knowledge
+    for name in ("embedding_cache", "result_cache"):
+        cache = getattr(knowledge, name, None)
+        if cache is not None:
+            label = "query_embedding" if name == "embedding_cache" else "retrieval"
+            out[label] = (cache.hits, cache.misses)
+    if deps.answer_cache is not None:
+        out["answer"] = (deps.answer_cache.hits, deps.answer_cache.misses)
+    return out
 
 
 @asynccontextmanager
 async def production_services() -> AsyncIterator[AppServices]:
     from support_agent.db.session import get_engine, get_sessionmaker
-    from support_agent.graph.deps import GraphDeps
     from support_agent.graph.workflow import build_graph, postgres_checkpointer
     from support_agent.memory import LongTermMemory, postgres_store
 
@@ -50,12 +65,14 @@ async def production_services() -> AsyncIterator[AppServices]:
             now=deps.now,
             memory=deps.memory,
         )
+        svc.metrics.add_cache_source(lambda: cache_stats(deps))
         try:
             yield svc
         finally:
             await memory.drain()  # finish consolidations of tickets closed just before shutdown
             if settings.memory_enabled:
                 await store.stop_ttl_sweeper()
+            flush_langfuse()
     await get_engine().dispose()
 
 
@@ -68,10 +85,14 @@ def create_app(services: AppServices | None = None) -> FastAPI:
             app.state.services = services
             yield
             return
-        configure_logging(settings.log_level)
+        configure_logging(settings.log_level, settings.log_format)
         async with production_services() as svc:
             app.state.services = svc
-            log.info("API ready: profile %s", settings.model_profile.value)
+            log.info(
+                "API ready: profile %s, tracing %s",
+                settings.model_profile.value,
+                "langfuse" if langfuse_enabled(settings) else "local only",
+            )
             yield
 
     app = FastAPI(

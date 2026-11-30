@@ -39,6 +39,7 @@ class TurnResult(BaseModel):
     escalation: EscalationInfo | None
     confirmation: ConfirmationRequest | None = None
     tools_used: list[str]
+    trace_id: str | None = None  # links the reply to its logs and trace (set by the API)
 
 
 def thread_config(ticket_id: str) -> RunnableConfig:

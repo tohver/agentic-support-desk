@@ -216,3 +216,34 @@ async def test_caches(sf: SF, indexed: CountingEmbeddings) -> None:
     await ret.retrieve("How do I freeze?", use_cache=False)
     assert indexed.queries_embedded == queries  # embedding cache hit
     assert ret.embedding_cache.hit_rate > 0
+
+
+# ------------------------------------------------------------------------------ M9
+
+
+async def test_ingest_records_lexeme_frequencies(sf: SF, indexed: CountingEmbeddings) -> None:
+    async with sf() as session:
+        meta = await session.get(m.IndexMeta, "pulsefit")
+        live = await session.scalar(
+            select(func.count()).select_from(m.Chunk).where(m.Chunk.deleted_at.is_(None))
+        )
+        freeze = await session.get(m.LexemeStat, ("pulsefit", "freez"))
+    assert meta is not None
+    assert meta.chunk_count == live
+    assert freeze is not None
+    assert 1 <= freeze.ndoc <= meta.chunk_count
+
+
+async def test_pruned_sparse_query_drops_frequent_words(
+    sf: SF, indexed: CountingEmbeddings
+) -> None:
+    pruned = retriever(sf, indexed, use_dense=False, use_rerank=False, sparse_max_df=0.05)
+    full = retriever(sf, indexed, use_dense=False, use_rerank=False, sparse_max_df=None)
+    # "membership" and "club" occur in many chunks; "defibrillator" in very few
+    question = "membership club defibrillator"
+    r_pruned = await pruned.retrieve(question)
+    r_full = await full.retrieve(question)
+    assert r_pruned.ranked_slugs[0] == "injury-in-club"
+    assert len(r_pruned.chunks) <= len(r_full.chunks)
+    common_only = await pruned.retrieve("membership club", use_cache=False)
+    assert common_only.chunks == []  # only frequent words: the dense search covers it

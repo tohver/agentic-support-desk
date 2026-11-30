@@ -45,18 +45,33 @@ N6). Today one tenant has 261 chunks; the design should not need to change at 10
 * **Build environment.** Parallel HNSW builds need shared memory up to `maintenance_work_mem`; Docker's
   default 64 MB `/dev/shm` fails, so the compose file sets `shm_size: 4gb`.
 
-## Known problem: full-text search does not scale as implemented
+## Full-text search at scale: pruned query (revised in M9)
 
-The OR query over all query lexemes is fine at 261 chunks but takes **p50 547 ms, p95 1.7 s at 100k
+The OR query over all query lexemes is fine at 261 chunks but took **p50 621 ms, p95 1.9 s at 100k
 chunks**, because common words (member, class, ...) match most rows and all of them are ranked.
-Keeping only the rarest ≤ 4 lexemes with document frequency ≤ 5 % (BM25's IDF idea) measured
-**p50 15 ms, p95 47 ms**, with no full-text match for 46 of 231 queries (dense search still answers
-those). Its ranking quality must be checked on the evaluation set before it is adopted, so it is
-tracked as an open issue for the performance milestone (M9). Alternatives: a BM25 extension
-(ParadeDB `pg_search`), or dropping full-text search if real queries confirm it adds nothing.
+Since M9 the sparse search keeps only the rarest ≤ 4 query lexemes that occur in at most 5 % of
+the chunks (BM25's IDF idea); document frequencies live in `kb.lexeme_stats`, rebuilt by every
+ingestion (`ts_stat`, 0.4 s at 100k chunks). Lexemes absent from the index are skipped, so they do
+not take the four slots.
+
+| 100k chunks, 231 queries | p50 | p95 | queries without a full-text match |
+|---|---|---|---|
+| every lexeme (M3–M8) | 621 ms | 1,942 ms | 1 |
+| **rarest ≤ 4 lexemes, df ≤ 5 % (chosen)** | **25 ms** | **68 ms** | 18 |
+| rarest ≤ 6, df ≤ 5 % | 26 ms | 113 ms | 18 |
+| rarest ≤ 4, df ≤ 10 % | 45 ms | 113 ms | 5 |
+
+Quality on the 261-chunk evaluation set (`reports/eval_2026-11-30.md`): with re-ranking, Recall@5
+0.996 and MRR 0.959 (every lexeme: 0.996 / 0.957), so the production pipeline loses nothing.
+Without the re-ranker the hybrid drops from 0.987 to 0.973 Recall@5, and full-text search alone
+from 0.875 to 0.786: the pruned query is a candidate generator for the re-ranker, not a ranker on
+its own. Queries without a full-text match are still answered by the dense search. Raw numbers:
+`reports/fts_pruned_2026-11-30.json`. A BM25 extension (ParadeDB `pg_search`) remains the option
+if the remaining p95 matters.
 
 ## Consequences
 
 * Current scale needs no tuning; the path to 100k and 1M chunks is measured, not guessed.
-* Target N6 is met for vector search (p95 3.8 ms at 100k) and **not yet** for full-text search.
+* Target N6 (p95 ≤ 50 ms at 100k chunks): met for vector search (p95 3.8 ms); full-text search
+  improved from 1.9 s to 68 ms p95 with the pruned query, still above the target.
 * The benchmark is reproducible: `uv run python scripts/benchmark_ann.py` (about 10 minutes).

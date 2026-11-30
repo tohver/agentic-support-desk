@@ -11,7 +11,7 @@ flowchart TD
     PRE -->|small talk| SMALL[smalltalk<br/>template, no LLM]
     PRE -->|otherwise, in parallel| CLS[classifier<br/>small LLM, structured]
     PRE --> CTX[context_loader<br/>profile · recent tickets · memories]
-    PRE --> QRY[query_builder<br/>follow-up rewrite · query embedding]
+    PRE --> QRY[query_builder<br/>follow-up rewrite · query embedding<br/>speculative KB search]
     CLS --> SUP{supervisor<br/>routing rules in code}
     CTX --> SUP
     QRY --> SUP
