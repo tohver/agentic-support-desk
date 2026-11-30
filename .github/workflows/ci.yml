@@ -35,7 +35,7 @@ jobs:
           PGPASSWORD: support
         run: psql -h localhost -U support -d support -v ON_ERROR_STOP=1 -f docker/db-init/01-extensions.sql
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
 
