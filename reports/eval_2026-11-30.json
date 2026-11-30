@@ -1,0 +1,604 @@
+{
+  "retrieval": {
+    "suite": "retrieval",
+    "dataset": {
+      "file": "data/eval/retrieval.jsonl",
+      "queries": 231,
+      "answerable": 224,
+      "reviewed": 231
+    },
+    "config": {
+      "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512",
+      "chunks": 261
+    },
+    "rows": {
+      "sparse": {
+        "label": "   (sparse only, full-text)",
+        "metrics": {
+          "recall@1": 0.6116071428571429,
+          "recall@5": 0.7857142857142857,
+          "recall@10": 0.8125,
+          "mrr": 0.683531746031746,
+          "ndcg@10": 0.6966445852800287,
+          "n": 224.0,
+          "search_p50_ms": 12.31,
+          "search_p95_ms": 19.47
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.6666666666666666,
+            "recall@5": 0.8333333333333334,
+            "recall@10": 0.8541666666666666,
+            "mrr": 0.7465277777777778,
+            "ndcg@10": 0.7630511770659357,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.4166666666666667,
+            "recall@5": 0.5833333333333334,
+            "recall@10": 0.625,
+            "mrr": 0.49444444444444446,
+            "ndcg@10": 0.4795567746505463,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.2857142857142857,
+            "recall@5": 0.5714285714285714,
+            "recall@10": 0.5714285714285714,
+            "mrr": 0.39285714285714285,
+            "ndcg@10": 0.4373723302349787,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.7708333333333334,
+            "recall@5": 0.875,
+            "recall@10": 0.8958333333333334,
+            "mrr": 0.8217592592592592,
+            "ndcg@10": 0.820652660662348,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.3877551020408163,
+            "recall@5": 0.7142857142857143,
+            "recall@10": 0.7755102040816326,
+            "mrr": 0.5054421768707483,
+            "ndcg@10": 0.5410420189388341,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.7708333333333334,
+            "recall@5": 0.8541666666666666,
+            "recall@10": 0.8541666666666666,
+            "mrr": 0.8010416666666668,
+            "ndcg@10": 0.811428647093916,
+            "n": 48.0
+          }
+        }
+      },
+      "sparse_full": {
+        "label": "   (sparse only, every query lexeme)",
+        "metrics": {
+          "recall@1": 0.6428571428571429,
+          "recall@5": 0.875,
+          "recall@10": 0.9330357142857143,
+          "mrr": 0.7527210884353741,
+          "ndcg@10": 0.7759741004107511,
+          "n": 224.0,
+          "search_p50_ms": 15.99,
+          "search_p95_ms": 24.665
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.7916666666666666,
+            "recall@5": 0.9166666666666666,
+            "recall@10": 1.0,
+            "mrr": 0.8645833333333334,
+            "ndcg@10": 0.890248892303052,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.5833333333333334,
+            "recall@5": 0.8333333333333334,
+            "recall@10": 0.875,
+            "mrr": 0.7027777777777778,
+            "ndcg@10": 0.7039346499318316,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.2857142857142857,
+            "recall@5": 0.42857142857142855,
+            "recall@10": 0.8571428571428571,
+            "mrr": 0.4251700680272109,
+            "ndcg@10": 0.5252396373029764,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.7916666666666666,
+            "recall@5": 0.9791666666666666,
+            "recall@10": 1.0,
+            "mrr": 0.8826388888888889,
+            "ndcg@10": 0.8848103123787765,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.3877551020408163,
+            "recall@5": 0.7346938775510204,
+            "recall@10": 0.7959183673469388,
+            "mrr": 0.539795918367347,
+            "ndcg@10": 0.5656862527554936,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.6875,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 0.9791666666666666,
+            "mrr": 0.8010416666666668,
+            "ndcg@10": 0.8401171088078437,
+            "n": 48.0
+          }
+        }
+      },
+      "hybrid": {
+        "label": "4. hybrid (dense + sparse, RRF)",
+        "metrics": {
+          "recall@1": 0.8169642857142857,
+          "recall@5": 0.9732142857142857,
+          "recall@10": 0.9910714285714286,
+          "mrr": 0.8869207057823129,
+          "ndcg@10": 0.8970950043957352,
+          "n": 224.0,
+          "search_p50_ms": 13.06,
+          "search_p95_ms": 20.23
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.875,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9288194444444445,
+            "ndcg@10": 0.9397263518045071,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.7083333333333334,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 0.9583333333333334,
+            "mrr": 0.8125,
+            "ndcg@10": 0.7908099750843033,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.42857142857142855,
+            "recall@5": 0.8571428571428571,
+            "recall@10": 1.0,
+            "mrr": 0.6394557823129252,
+            "ndcg@10": 0.727884691496607,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9811890362238618,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.673469387755102,
+            "recall@5": 0.9387755102040817,
+            "recall@10": 0.9795918367346939,
+            "mrr": 0.7956268221574344,
+            "ndcg@10": 0.823532893010271,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.8541666666666666,
+            "recall@5": 0.9791666666666666,
+            "recall@10": 1.0,
+            "mrr": 0.9088541666666666,
+            "ndcg@10": 0.9232832991516705,
+            "n": 48.0
+          }
+        }
+      },
+      "hybrid_full": {
+        "label": "   (hybrid, sparse with every query lexeme)",
+        "metrics": {
+          "recall@1": 0.8392857142857143,
+          "recall@5": 0.9866071428571429,
+          "recall@10": 0.9910714285714286,
+          "mrr": 0.8973958333333334,
+          "ndcg@10": 0.9011449522250594,
+          "n": 224.0,
+          "search_p50_ms": 16.13,
+          "search_p95_ms": 24.380000000000003
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.9375,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.96875,
+            "ndcg@10": 0.9704441279511425,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.75,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 1.0,
+            "mrr": 0.8333333333333334,
+            "ndcg@10": 0.8248908917664801,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.2857142857142857,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.5714285714285714,
+            "ndcg@10": 0.6802656438775594,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9861111111111112,
+            "ndcg@10": 0.9729409798370563,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.673469387755102,
+            "recall@5": 0.9591836734693877,
+            "recall@10": 0.9591836734693877,
+            "mrr": 0.7785714285714286,
+            "ndcg@10": 0.7920390663526258,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.8958333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9381944444444444,
+            "ndcg@10": 0.941767270078389,
+            "n": 48.0
+          }
+        }
+      },
+      "hybrid_rerank": {
+        "label": "5. hybrid + rerank (MiniLM-L6 cross-encoder)",
+        "metrics": {
+          "recall@1": 0.9330357142857143,
+          "recall@5": 0.9955357142857143,
+          "recall@10": 0.9955357142857143,
+          "mrr": 0.9594494047619048,
+          "ndcg@10": 0.9579727263388689,
+          "n": 224.0,
+          "search_p50_ms": 399.89,
+          "search_p95_ms": 2235.77
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9880757778033743,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.875,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 0.9583333333333334,
+            "mrr": 0.8993055555555555,
+            "ndcg@10": 0.8846586981029286,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.5714285714285714,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.7857142857142857,
+            "ndcg@10": 0.8418270372449104,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9766455725884882,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.8979591836734694,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9387755102040817,
+            "ndcg@10": 0.9407317805246492,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.9583333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9756944444444445,
+            "ndcg@10": 0.9803918879209327,
+            "n": 48.0
+          }
+        },
+        "top_score_answerable_p50": 0.9761146306991577,
+        "top_score_unanswerable": [
+          0.0,
+          0.0,
+          0.0001,
+          0.0001,
+          0.0001,
+          0.0138,
+          0.8673
+        ]
+      },
+      "hybrid_rerank_full": {
+        "label": "   (hybrid + rerank, sparse with every query lexeme)",
+        "metrics": {
+          "recall@1": 0.9285714285714286,
+          "recall@5": 0.9955357142857143,
+          "recall@10": 0.9955357142857143,
+          "mrr": 0.9572172619047619,
+          "ndcg@10": 0.9567040414003658,
+          "n": 224.0,
+          "search_p50_ms": 400.64,
+          "search_p95_ms": 500.265
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9880757778033743,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.875,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 0.9583333333333334,
+            "mrr": 0.8993055555555555,
+            "ndcg@10": 0.8850103713451193,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.42857142857142855,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.7142857142857143,
+            "ndcg@10": 0.7891027163265472,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9766455725884882,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.8979591836734694,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9387755102040817,
+            "ndcg@10": 0.9415559661513417,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.9583333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9756944444444445,
+            "ndcg@10": 0.9811431288935023,
+            "n": 48.0
+          }
+        },
+        "top_score_answerable_p50": 0.9761146306991577,
+        "top_score_unanswerable": [
+          0.0,
+          0.0,
+          0.0001,
+          0.0001,
+          0.0001,
+          0.0138,
+          0.8673
+        ]
+      },
+      "hybrid_rerank_df20": {
+        "label": "   (hybrid + rerank, sparse: rarest 6 lexemes with df <= 20 %)",
+        "metrics": {
+          "recall@1": 0.9285714285714286,
+          "recall@5": 0.9955357142857143,
+          "recall@10": 0.9955357142857143,
+          "mrr": 0.9572172619047619,
+          "ndcg@10": 0.9561828286712262,
+          "n": 224.0,
+          "search_p50_ms": 394.82,
+          "search_p95_ms": 497.69
+        },
+        "by_type": {
+          "colloquial": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9880757778033743,
+            "n": 48.0
+          },
+          "followup": {
+            "recall@1": 0.875,
+            "recall@5": 0.9583333333333334,
+            "recall@10": 0.9583333333333334,
+            "mrr": 0.8993055555555555,
+            "ndcg@10": 0.8850103713451193,
+            "n": 24.0
+          },
+          "implicit": {
+            "recall@1": 0.42857142857142855,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.7142857142857143,
+            "ndcg@10": 0.7891027163265472,
+            "n": 7.0
+          },
+          "keyword": {
+            "recall@1": 0.9791666666666666,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9895833333333334,
+            "ndcg@10": 0.9766455725884882,
+            "n": 48.0
+          },
+          "paraphrase": {
+            "recall@1": 0.8979591836734694,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9387755102040817,
+            "ndcg@10": 0.9399091889137104,
+            "n": 49.0
+          },
+          "typo": {
+            "recall@1": 0.9583333333333334,
+            "recall@5": 1.0,
+            "recall@10": 1.0,
+            "mrr": 0.9756944444444445,
+            "ndcg@10": 0.9803918879209327,
+            "n": 48.0
+          }
+        },
+        "top_score_answerable_p50": 0.9761146306991577,
+        "top_score_unanswerable": [
+          0.0,
+          0.0,
+          0.0001,
+          0.0001,
+          0.0001,
+          0.0138,
+          0.8673
+        ]
+      }
+    },
+    "costs": {
+      "query_tokens_avg": 18.696969696969695,
+      "embed_calls_per_query": 1,
+      "rewrite_calls_per_followup": 1,
+      "rewrite_p50_ms": 0.0,
+      "query_embed_batch_ms_total": 65662.84720005933
+    },
+    "misses": {
+      "sparse": [
+        "r009",
+        "r026",
+        "r028",
+        "r030",
+        "r035",
+        "r043",
+        "r044",
+        "r045",
+        "r049",
+        "r050",
+        "r052",
+        "r070",
+        "r075",
+        "r081",
+        "r083",
+        "r084",
+        "r090",
+        "r093",
+        "r105",
+        "r106",
+        "r118",
+        "r127",
+        "r141",
+        "r153",
+        "r155",
+        "r161",
+        "r164",
+        "r165",
+        "r173",
+        "r177",
+        "r178",
+        "r179",
+        "r185",
+        "r188",
+        "r193",
+        "r196",
+        "r197",
+        "r201",
+        "r202",
+        "r208",
+        "r211",
+        "r212",
+        "r214",
+        "r215",
+        "r220",
+        "r224",
+        "r225",
+        "r226"
+      ],
+      "sparse_full": [
+        "r009",
+        "r013",
+        "r029",
+        "r043",
+        "r045",
+        "r049",
+        "r061",
+        "r070",
+        "r078",
+        "r081",
+        "r093",
+        "r105",
+        "r106",
+        "r117",
+        "r118",
+        "r127",
+        "r133",
+        "r177",
+        "r188",
+        "r202",
+        "r205",
+        "r211",
+        "r213",
+        "r220",
+        "r224",
+        "r225",
+        "r226",
+        "r230"
+      ],
+      "hybrid": [
+        "r045",
+        "r081",
+        "r083",
+        "r173",
+        "r208",
+        "r224"
+      ],
+      "hybrid_full": [
+        "r013",
+        "r029",
+        "r211"
+      ],
+      "hybrid_rerank": [
+        "r202"
+      ],
+      "hybrid_rerank_full": [
+        "r202"
+      ],
+      "hybrid_rerank_df20": [
+        "r202"
+      ]
+    },
+    "generated_at": "2026-11-30T02:54:42+00:00",
+    "model_profile": "anthropic"
+  },
+  "_rendered": {
+    "retrieval": "## Retrieval\n\nData set: `data/eval/retrieval.jsonl`: 231 queries, 224 answerable, 231 manually reviewed. Index: 261 chunks, embeddings `local:Snowflake/snowflake-arctic-embed-m-v1.5:512`. Document-level metrics.\n\n| Pipeline | Recall@1 | Recall@5 | Recall@10 | MRR | nDCG@10 | search p50 / p95 (ms) |\n|---|---|---|---|---|---|---|\n|    (sparse only, full-text) | 0.612 | **0.786** | 0.812 | **0.684** | 0.697 | 12.3 / 19.5 |\n|    (sparse only, every query lexeme) | 0.643 | **0.875** | 0.933 | **0.753** | 0.776 | 16.0 / 24.7 |\n| 4. hybrid (dense + sparse, RRF) | 0.817 | **0.973** | 0.991 | **0.887** | 0.897 | 13.1 / 20.2 |\n|    (hybrid, sparse with every query lexeme) | 0.839 | **0.987** | 0.991 | **0.897** | 0.901 | 16.1 / 24.4 |\n| 5. hybrid + rerank (MiniLM-L6 cross-encoder) | 0.933 | **0.996** | 0.996 | **0.959** | 0.958 | 399.9 / 2235.8 |\n|    (hybrid + rerank, sparse with every query lexeme) | 0.929 | **0.996** | 0.996 | **0.957** | 0.957 | 400.6 / 500.3 |\n|    (hybrid + rerank, sparse: rarest 6 lexemes with df <= 20 %) | 0.929 | **0.996** | 0.996 | **0.957** | 0.956 | 394.8 / 497.7 |\n\nSearch latency excludes the query embedding call (computed once, ~19 tokens per query); rows 1-2 are in-memory numpy searches, so their latency is not comparable with the database rows.\n\n### Recall@5 by query type\n\n| Pipeline | colloquial | followup | implicit | keyword | paraphrase | typo |\n|---|---|---|---|---|---|---|\n| sparse | 0.83 | 0.58 | 0.57 | 0.88 | 0.71 | 0.85 |\n| sparse_full | 0.92 | 0.83 | 0.43 | 0.98 | 0.73 | 0.96 |\n| hybrid | 1.00 | 0.96 | 0.86 | 1.00 | 0.94 | 0.98 |\n| hybrid_full | 1.00 | 0.96 | 1.00 | 1.00 | 0.96 | 1.00 |\n| hybrid_rerank | 1.00 | 0.96 | 1.00 | 1.00 | 1.00 | 1.00 |\n| hybrid_rerank_full | 1.00 | 0.96 | 1.00 | 1.00 | 1.00 | 1.00 |\n| hybrid_rerank_df20 | 1.00 | 0.96 | 1.00 | 1.00 | 1.00 | 1.00 |\n\n- `hybrid_rerank`: median top rerank score on answerable queries 0.976; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0138, 0.8673] (input for the evidence gate in M6).\n- `hybrid_rerank_full`: median top rerank score on answerable queries 0.976; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0138, 0.8673] (input for the evidence gate in M6).\n- `hybrid_rerank_df20`: median top rerank score on answerable queries 0.976; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0138, 0.8673] (input for the evidence gate in M6).\n\n### Change against the previous report\n\n- `sparse`: Recall@5 -0.089, MRR -0.069\n- `hybrid`: Recall@5 -0.013, MRR -0.010\n- `hybrid_rerank`: Recall@5 +0.000, MRR +0.002\n"
+  }
+}

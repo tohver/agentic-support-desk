@@ -250,13 +250,14 @@ FTS_SQL = """
 # max_terms of them: the IDF idea from BM25 applied to the OR query.
 FTS_PRUNED_SQL = """
     WITH lex AS (
-        SELECT l AS lex, coalesce(d.ndoc, 0) AS ndoc
+        SELECT l AS lex, d.ndoc
         FROM unnest(tsvector_to_array(to_tsvector('english', %(query)s))) AS l
         LEFT JOIN bench.lexeme_df d ON d.word = l
     ), q AS (
+        -- as in production (rag/retrieval.py): lexemes absent from the index are skipped
         SELECT NULLIF(array_to_string(ARRAY(
             SELECT quote_literal(lex) FROM lex
-            WHERE ndoc <= %(max_df)s ORDER BY ndoc LIMIT %(max_terms)s
+            WHERE ndoc BETWEEN 1 AND %(max_df)s ORDER BY ndoc, lex LIMIT %(max_terms)s
         ), ' | '), '') AS expr
     )
     SELECT c.id, ts_rank_cd(c.tsv, q.expr::tsquery, 32) AS rank
