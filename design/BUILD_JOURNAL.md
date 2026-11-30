@@ -5,8 +5,8 @@ decision was made. It is written for someone who is new to AI agents and does no
 technical terms yet. Each term is explained the first time it appears, and there is a short
 glossary at the end.
 
-Status (2026-11-29): milestones M0–M8 are finished and merged into the main version on GitHub.
-M9 (tracing, speed and cost) is next.
+Status (2026-11-30): milestones M0–M8 are merged into the main version on GitHub; M9 (tracing,
+speed and cost) is finished and waiting for review. M10 (final polish) is next.
 
 ---
 
@@ -526,6 +526,65 @@ Documents: `design/API.md` (endpoints, streaming format, security table).
 
 ---
 
+## 8d. Milestone M9: where does the time and the money go?
+
+Goal: see what happens inside each reply (which step, which AI model, how long, how many words
+sent and received, what it cost), and make it faster and cheaper where a measurement shows it
+helps.
+
+What was built:
+
+* **A trace for every reply.** A *trace* is a record of one reply: every step of the agent, every
+  call to an AI model (how long it took, how many *tokens* - pieces of words - went in and out,
+  and the price), and every account tool. Each reply gets an id that the API returns, that appears
+  in every log line, and under which the trace can be opened in **Langfuse**, an open-source
+  tracing tool that now runs locally in Docker (`docker compose --profile tracing up -d`).
+  Personal data is masked before anything is sent there.
+* **Statistics for monitoring** (Prometheus): time per step and per route, tokens and cost per
+  model, cost per reply, and how often each cache is used.
+* **Four speed and cost measures, each kept only after a measurement:**
+  * *Prompt caching*: the long, fixed instructions at the start of each AI request are stored by
+    the AI provider for a few minutes, so the next request pays about a tenth for that part.
+    Result: **41 % lower cost**, same speed.
+  * *Starting the search early*: the help-centre search starts while the classifier is still
+    deciding what the message is about. Result: answers **0.9 s faster**, nothing extra to pay.
+  * *An answer cache*: when someone asks almost exactly the same general question as an earlier
+    customer (similarity of at least 0.97 on a scale from 0 to 1), the earlier, already checked
+    answer is reused, with the
+    new customer's name. Only for the first message of a conversation and never for account
+    answers. Result: a repeated question takes **2.3 s instead of 6.6 s** and costs almost nothing.
+  * *A faster keyword search*: only the rarest words of the question are searched (common words
+    like "membership" match almost everything). At 100,000 text pieces: **1.9 s → 0.07 s**, with
+    the same answer quality.
+
+How it was checked: 24 new automatic tests (no AI needed); a benchmark that sends 164 real
+tickets through the service twice (with and without prompt caching) and 41 questions twice (with
+and without the early search); the keyword search at 100,000 pieces; a look at the traces in
+Langfuse.
+
+Results: a help-centre answer takes 6.6 s (median), an account action 7.1 s, an escalation 5.1 s;
+one ticket costs about half a cent (account actions about one cent). **The speed goal (3 s) is not
+reached.** The traces show why: an answer needs three AI calls one after another (understand the
+message, write the answer, check it against the articles), and each takes at least 1.5 s through
+the course's connection. The check turned out to change nothing at the moment (it called every
+answer "supported", so the calibration gave it no weight), which is fixed or removed in M10.
+
+What happened on the way:
+
+* **Every AI call appeared twice in Langfuse.** The Anthropic library reports its own calls to the
+  same tracing system, and those copies also skipped the personal-data mask. Only the project's
+  own records are sent now.
+* **The report rounded costs to a tenth of a cent**, which made the cost per ticket look
+  identical everywhere. The report is rebuilt from the saved records, at no extra cost.
+* **The first version of the faster keyword search counted words that are not in the help centre
+  at all as "the rarest"**, so they used up the four places. They are skipped now, which also
+  reduced the questions without any keyword match from 46 to 18.
+
+Documents: `design/PERFORMANCE.md`, `design/adr/ADR-009-observability-and-performance.md`, the
+revised ADR-003, `reports/performance_2026-11-30.md`.
+
+---
+
 ## 9. Mistakes made along the way (and what was learned)
 
 Being honest about mistakes is part of good engineering:
@@ -562,6 +621,12 @@ Being honest about mistakes is part of good engineering:
 12. **A switch of AI provider was checked by the evaluation only.** The evaluation passed, but it
     does not use the account assistant, which did not work on Claude. The start-up check caught
     it. After a provider change, the start-up check and one real conversation come first.
+13. **A report rounded money to three decimals.** Costs of half a cent all looked the same. Numbers
+    in reports now keep the precision their unit needs, and every report can be rebuilt from its
+    saved run.
+14. **A fast keyword search was first measured with a small flaw** (unknown words counted as rare).
+    The production version was measured again on the same benchmark before the numbers were
+    written down.
 
 ---
 
@@ -589,8 +654,7 @@ Being honest about mistakes is part of good engineering:
 
 | Milestone | What it adds |
 |---|---|
-| M9 | Tracing (Langfuse), time per step and per route, cost per ticket from measured token use, caches, and the open speed and quality issues (keyword search at scale, streaming the first words, the "friend/guest" search gap, a stricter groundedness check) |
-| M10 | Final polish of the portfolio page |
+| M10 | Final polish: the open quality issues (an informative groundedness check or none, partial answers, the blocked-customer rule, the "friend/guest" search gap), a final full evaluation, automatic tests on GitHub (CI), screenshots and the portfolio front page |
 
 ---
 
