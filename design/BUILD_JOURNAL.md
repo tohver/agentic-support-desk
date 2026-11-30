@@ -705,6 +705,8 @@ Being honest about mistakes is part of good engineering:
   (M7, long-term memory) and #6 (M8, web API and demo). #4–#6 were built on top of each other, so
   after each merge the next pull request was pointed at the main version *before* the merged
   branch was deleted (the lesson from mistake 7).
+* #7 (M9, tracing, speed and cost) and #8 (M10, final polish; built on top of #7) are waiting for
+  your review. Since M10 every pull request also runs the automatic checks on GitHub (CI).
 * Some files stay only on your computer and are never published: the specification (`docs/`), the old
   course code (`solution/`) and `.env` with the API keys.
 
