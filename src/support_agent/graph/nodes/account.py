@@ -38,7 +38,7 @@ from support_agent.graph.state import (
     TicketInfo,
     ToolCallRecord,
 )
-from support_agent.llm import resilient
+from support_agent.llm import cache_tail_kwargs, resilient
 from support_agent.tools.registry import SPECS, build_customer_tools
 from support_agent.tools.services import CustomerServices
 
@@ -197,10 +197,21 @@ def build_account_agent(deps: GraphDeps) -> NodeFn:
         tools = account_tools(deps, state["ticket"])
         # "any" forces a tool call where the provider allows it; models that reject forced tool
         # choice (Claude 5.x) get "auto" from the factory, hence the one reminder below.
-        model = resilient(deps.large.bind_tools([*tools, AccountReply], tool_choice="any"))
+        model = resilient(
+            deps.large.bind_tools(
+                [*tools, AccountReply], tool_choice="any", **cache_tail_kwargs(deps.large)
+            )
+        )
         digest, history = llm_history(state["messages"], s.history_max_turns)
-        system = f"{SYSTEM}\n\n## Context\n{_context(state, digest, deps.now().date().isoformat())}"
-        prompt: list[BaseMessage] = [SystemMessage(system), *history]
+        context = _context(state, digest, deps.now().date().isoformat())
+        # static instructions first (cacheable across customers), per-request context after
+        system = SystemMessage(
+            content=[
+                {"type": "text", "text": SYSTEM},
+                {"type": "text", "text": f"## Context\n{context}"},
+            ]
+        )
+        prompt: list[BaseMessage] = [system, *history]
         try:
             response = await model.ainvoke(prompt)
             if isinstance(response, AIMessage) and not response.tool_calls:

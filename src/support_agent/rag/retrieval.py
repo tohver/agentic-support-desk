@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 import time
 from collections import OrderedDict
 from dataclasses import asdict, dataclass, replace
@@ -22,6 +23,8 @@ from support_agent.db import models as m
 from support_agent.rag.chunking import count_tokens
 from support_agent.rag.fusion import lost_in_the_middle_order, reciprocal_rank_fusion
 from support_agent.rag.rerank import Reranker
+
+log = logging.getLogger(__name__)
 
 
 class IndexMismatchError(RuntimeError):
@@ -39,6 +42,10 @@ class RetrievalConfig:
     final_k: int = 5
     rrf_k: int = 60
     ef_search: int = 40
+    # Pruned full-text query (I-5): keep at most `sparse_max_terms` query lexemes that occur in
+    # at most `sparse_max_df` of the chunks, rarest first. None = every lexeme (plain OR query).
+    sparse_max_df: float | None = 0.05
+    sparse_max_terms: int = 4
     expand_parents: bool = True
     max_context_tokens: int = 2000
 
@@ -153,16 +160,28 @@ def normalise_query(q: str) -> str:
     return " ".join(q.lower().split())
 
 
-# OR-semantics full-text query: every stemmed query lexeme, quoted, joined with '|'.
+# OR-semantics full-text query over the stemmed query lexemes, quoted, joined with '|'.
 # websearch_to_tsquery uses AND, which matches almost nothing for natural-language questions.
-_SPARSE_SQL = text(
-    """
-    WITH q AS (
+# The pruned variant keeps only the rarest lexemes that occur in the index (document frequency
+# from kb.lexeme_stats): frequent words match most chunks and make the OR query slow at scale
+# (p95 1.7 s at 100k chunks, benchmark), while adding little to the ranking.
+_SPARSE_HEAD = """
+    WITH lex AS (
+        SELECT l AS lex, s.ndoc
+        FROM unnest(tsvector_to_array(to_tsvector('english', :query))) AS l
+        LEFT JOIN kb.lexeme_stats s ON s.tenant_id = :tenant AND s.word = l
+    ), q AS (
         SELECT NULLIF(array_to_string(ARRAY(
-            SELECT quote_literal(lex)
-            FROM unnest(tsvector_to_array(to_tsvector('english', :query))) AS lex
+            SELECT quote_literal(lex) FROM lex
+            WHERE CAST(:max_df AS integer) IS NULL OR ndoc BETWEEN 1 AND :max_df
+            ORDER BY ndoc NULLS LAST, lex
+            LIMIT :max_terms
         ), ' | '), '') AS expr
     )
+"""
+_SPARSE_SQL = text(
+    _SPARSE_HEAD
+    + """
     SELECT c.id, ts_rank_cd(c.tsv, q.expr::tsquery, 32) AS rank
     FROM kb.chunks c, q
     WHERE q.expr IS NOT NULL
@@ -198,6 +217,10 @@ class Retriever:
         self.embedding_cache: _LRU[str, list[float]] = _LRU(cache_size)
         self.result_cache: _LRU[str, RetrievalResult] = _LRU(cache_size, cache_ttl_s)
         self._kb_version: tuple[float, int] | None = None
+        self._chunk_count = 0
+        self._inflight: dict[str, asyncio.Future[RetrievalResult]] = {}
+        self._prefetches: set[asyncio.Future[None]] = set()
+        self.prefetch_joins = 0
 
     # ------------------------------------------------------------------ index metadata
 
@@ -215,6 +238,7 @@ class Retriever:
                 f"{self.embedding_identity}; re-run scripts/ingest.py"
             )
         self._kb_version = (now, meta.kb_version)
+        self._chunk_count = meta.chunk_count
         return meta.kb_version
 
     async def embed_query(self, query: str) -> list[float]:
@@ -255,11 +279,25 @@ class Retriever:
             )
             return list(await session.scalars(stmt))
 
+    def _max_df(self, cfg: RetrievalConfig) -> tuple[int | None, int]:
+        """(document-frequency cap, lexeme limit); no pruning without lexeme statistics."""
+        if cfg.sparse_max_df is None or self._chunk_count <= 0:
+            return None, 64
+        return max(1, int(cfg.sparse_max_df * self._chunk_count)), cfg.sparse_max_terms
+
     async def _sparse(self, query: str, category: str | None, cfg: RetrievalConfig) -> list[int]:
+        max_df, max_terms = self._max_df(cfg)
         async with self.sf() as session:
             rows = await session.execute(
                 _SPARSE_SQL,
-                {"query": query, "tenant": self.tenant_id, "category": category, "k": cfg.sparse_k},
+                {
+                    "query": query,
+                    "tenant": self.tenant_id,
+                    "category": category,
+                    "k": cfg.sparse_k,
+                    "max_df": max_df,
+                    "max_terms": max_terms,
+                },
             )
             return [int(r[0]) for r in rows]
 
@@ -335,9 +373,50 @@ class Retriever:
         cache_key = hashlib.sha256(
             repr((normalise_query(query), category, asdict(cfg), version)).encode()
         ).hexdigest()
-        if use_cache and (hit := self.result_cache.get(cache_key)) is not None:
+        if not use_cache:
+            return await self._search(query, query_embedding, category, cfg, version)
+        if (hit := self.result_cache.get(cache_key)) is not None:
             return hit.model_copy(update={"cache_hit": True})
+        # single flight: a request for the same search joins the running one (e.g. the
+        # knowledge agent joining the prefetch started by the query builder)
+        running = self._inflight.get(cache_key)
+        if running is None:
+            running = asyncio.ensure_future(
+                self._search(query, query_embedding, category, cfg, version)
+            )
+            self._inflight[cache_key] = running
+            running.add_done_callback(lambda _: self._inflight.pop(cache_key, None))
+        else:
+            self.prefetch_joins += 1
+        result = await asyncio.shield(running)
+        self.result_cache.put(cache_key, result)
+        return result
 
+    def prefetch(self, query: str, *, query_embedding: list[float] | None = None) -> None:
+        """Start the default search in the background (speculative, results go to the cache).
+
+        The query builder calls this in parallel with the classifier; if the supervisor then
+        picks the knowledge agent, its search joins this one instead of starting from zero.
+        """
+
+        async def run() -> None:
+            try:
+                await self.retrieve(query, query_embedding=query_embedding)
+            except Exception as exc:  # the knowledge agent retries and handles the error
+                log.debug("prefetch failed: %r", exc)
+
+        task = asyncio.ensure_future(run())
+        self._prefetches.add(task)
+        task.add_done_callback(self._prefetches.discard)
+
+    async def _search(
+        self,
+        query: str,
+        query_embedding: list[float] | None,
+        category: str | None,
+        cfg: RetrievalConfig,
+        version: int,
+    ) -> RetrievalResult:
         timings: dict[str, float] = {}
         t0 = time.perf_counter()
         vector = query_embedding
@@ -407,7 +486,6 @@ class Retriever:
             timings_ms={k: round(v, 2) for k, v in timings.items()},
             category_filter=used_category,
         )
-        self.result_cache.put(cache_key, result)
         return result
 
     def with_config(self, **changes: Any) -> RetrievalConfig:
