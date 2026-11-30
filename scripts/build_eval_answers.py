@@ -13,10 +13,12 @@ printed, so the set does not punish correct answers.
 Split: per category, alternating calibration/test (seeded), so both halves cover all topics.
 
 Hard slice (--add-hard): 40 questions of four types (partial, false premise, near miss, cross
-article) appended with new ids; see HARD_TYPES.
+article) appended with new ids; see HARD_TYPES. --grow-hard N (M10, I-13) appends N more per
+type to the calibration split only: the confidence model had just 2-3 wrong answers to learn from.
 
 Usage:
     uv run python scripts/build_eval_answers.py [--review] [--keep-answerable] [--add-hard]
+    uv run python scripts/build_eval_answers.py --grow-hard 15
 """
 
 from __future__ import annotations
@@ -351,12 +353,26 @@ def load_answerable() -> list[dict[str, Any]]:
     return keep
 
 
-async def main(review: bool, keep_answerable: bool, add_hard: bool) -> int:
+async def main(review: bool, keep_answerable: bool, add_hard: bool, grow_hard: int = 0) -> int:
     settings = get_settings()
     rng = random.Random(SEED)
 
     def large(schema: type[BaseModel]) -> Any:
         return resilient(chat_model(Tier.LARGE, temperature=None).with_structured_output(schema))
+
+    if grow_hard:
+        rows = [json.loads(line) for line in OUT.read_text(encoding="utf-8").splitlines() if line]
+        print(f"kept {len(rows)} questions; writing {4 * grow_hard} calibration hard questions ...")
+        extra = await gen_hard(large(HardQuestion), random.Random(SEED + 2), per_type=grow_hard)
+        n = len(rows)
+        for i, it in enumerate(extra, 1):
+            it |= {"id": f"a{n + i:03d}", "reviewed": False, "split": "calibration"}
+        rows.extend(extra)
+        with OUT.open("w", encoding="utf-8", newline="\n") as f:
+            for it in rows:
+                f.write(json.dumps(it, ensure_ascii=False, sort_keys=True) + "\n")
+        print(f"wrote {len(rows)} questions -> {OUT.relative_to(PROJECT_ROOT)}")
+        return 0
 
     if add_hard:
         rows = [json.loads(line) for line in OUT.read_text(encoding="utf-8").splitlines() if line]
@@ -415,5 +431,6 @@ if __name__ == "__main__":
     p.add_argument(
         "--add-hard", action="store_true", help="append the hard slice, keep everything else"
     )
+    p.add_argument("--grow-hard", type=int, default=0, help="N more hard questions per type")
     a = p.parse_args()
-    sys.exit(run(main(a.review, a.keep_answerable, a.add_hard)))
+    sys.exit(run(main(a.review, a.keep_answerable, a.add_hard, a.grow_hard)))
