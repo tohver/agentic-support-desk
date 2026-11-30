@@ -7,7 +7,8 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage
 
-from support_agent.graph.common import log_decision, text_of
+from support_agent.graph.common import company_of, log_decision, text_of
+from support_agent.graph.deps import GraphDeps, NodeFn
 from support_agent.graph.state import GraphState, Outcome, TurnState
 from support_agent.observability.redaction import redact
 
@@ -191,3 +192,17 @@ async def preprocess(state: GraphState) -> dict[str, Any]:
         pii_masked=masked != raw,
     )
     return update
+
+
+def build_preprocess(deps: GraphDeps) -> NodeFn:
+    """`preprocess` plus loading the tenant profile once, before the parallel steps use it.
+
+    The classifier, knowledge, account and escalation prompts name the company (I-14); reading
+    it here keeps the database out of the parallel fan-out.
+    """
+
+    async def preprocess_turn(state: GraphState) -> dict[str, Any]:
+        await company_of(deps.session_factory, state["ticket"].tenant_id)
+        return await preprocess(state)
+
+    return preprocess_turn

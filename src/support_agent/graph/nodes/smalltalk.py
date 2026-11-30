@@ -11,19 +11,19 @@ from support_agent.graph.state import GraphState, Outcome, Route
 
 TEMPLATES: dict[str, dict[str, str]] = {
     "en": {
-        "greeting": "Hi! How can I help you with your PulseFit membership today?",
+        "greeting": "Hi! How can I help you today?",
         "thanks": "You're welcome! Is there anything else I can help you with?",
         "goodbye": "Thanks for getting in touch. Have a great workout!",
         "acknowledgement": "Great. Let me know if there is anything else I can do for you.",
     },
     "de": {
-        "greeting": "Hallo! Wie kann ich dir heute bei deiner PulseFit-Mitgliedschaft helfen?",
+        "greeting": "Hallo! Wie kann ich dir heute helfen?",
         "thanks": "Gern geschehen! Kann ich sonst noch etwas für dich tun?",
         "goodbye": "Danke für deine Nachricht. Viel Spaß beim Training!",
         "acknowledgement": "Prima. Melde dich, wenn ich noch etwas für dich tun kann.",
     },
     "pl": {
-        "greeting": "Cześć! W czym mogę dziś pomóc w sprawie członkostwa PulseFit?",
+        "greeting": "Cześć! W czym mogę dziś pomóc?",
         "thanks": "Nie ma za co! Czy mogę pomóc w czymś jeszcze?",
         "goodbye": "Dziękujemy za kontakt. Udanego treningu!",
         "acknowledgement": "Świetnie. Daj znać, jeśli mogę jeszcze w czymś pomóc.",

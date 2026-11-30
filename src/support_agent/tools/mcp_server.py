@@ -55,8 +55,8 @@ def build_mcp_server(
         audience=AUDIENCE,
     )
     mcp = FastMCP(
-        "PulseFit support tools",
-        instructions="Account tools for the authenticated PulseFit member.",
+        "Customer support tools",
+        instructions="Account tools for the authenticated member.",
         auth=auth,
     )
 

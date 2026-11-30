@@ -7,7 +7,9 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from support_agent.graph.common import (
+    company_of,
     customer_block,
+    for_company,
     format_lines,
     log_decision,
     transcript,
@@ -17,9 +19,7 @@ from support_agent.graph.deps import GraphDeps, NodeFn
 from support_agent.graph.state import GraphState, TicketClassification
 from support_agent.llm import resilient
 
-SYSTEM = """You classify customer-support messages for PulseFit, a chain of fitness clubs
-(memberships with monthly class quotas, class and personal-training bookings, membership freeze,
-payments and refunds, partner clubs, a mobile app with digital check-in).
+SYSTEM = """You classify customer-support messages for {company}{business}.
 
 Classify the LATEST customer message; earlier messages are context only.
 Issue types:
@@ -38,7 +38,7 @@ Issue types:
 - promotions: discounts, referral, trial offers
 - refunds: the customer wants money back
 - support: how to reach support, complaints about support
-- other: unrelated to PulseFit
+- other: unrelated to {company}
 
 requires_account_action is true when THIS customer's own data must be read or changed
 ("cancel my Tuesday yoga", "how many classes do I have left", "freeze my membership"), and when
@@ -71,7 +71,9 @@ def build_classifier(deps: GraphDeps) -> NodeFn:
             f"Latest message:\n{customer_block(turn.text)}"
         )
         try:
-            result = await model.ainvoke([SystemMessage(SYSTEM), HumanMessage(prompt)])
+            company = await company_of(deps.session_factory, ticket.tenant_id)
+            system = for_company(SYSTEM, company)
+            result = await model.ainvoke([SystemMessage(system), HumanMessage(prompt)])
             if not isinstance(result, TicketClassification):
                 raise TypeError(f"unexpected classifier output {type(result).__name__}")
         except Exception as exc:  # any failure escalates (rule 6), it never crashes the turn
