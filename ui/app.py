@@ -148,10 +148,11 @@ with panel:
     if not r:
         st.caption("Send a message to see the route, the reason and the sources.")
     else:
-        cols = st.columns(3)
-        cols[0].metric("Route", r.get("planned_route") or "–")
-        cols[1].metric("Handled by", r.get("handled_by") or "–")
-        cols[2].metric("Outcome", r.get("outcome", "–"))
+        st.markdown(
+            f"**Route:** `{r.get('planned_route') or '–'}` · "
+            f"**Handled by:** `{r.get('handled_by') or '–'}` · "
+            f"**Outcome:** `{r.get('outcome', '–')}`"
+        )
         st.markdown(f"**Reason:** {r.get('route_reason') or '–'}")
         conf = r.get("confidence")
         st.markdown(
@@ -172,5 +173,7 @@ with panel:
                 f"{esc.get('reason')} · response {esc.get('response_time')}"
             )
             st.caption(f"Hand-off note: {esc.get('summary')} Next step: {esc.get('next_step')}")
+        if r.get("trace_id"):
+            st.caption(f"Trace id `{r['trace_id']}` (logs and Langfuse)")
         with st.expander("Raw result"):
             st.json(r)
