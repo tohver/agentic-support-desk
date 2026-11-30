@@ -1,0 +1,350 @@
+{
+  "date": "2026-11-30",
+  "prompt_cache": true,
+  "config": {
+    "model_profile": "anthropic",
+    "model_small": "anthropic:claude-haiku-5-5",
+    "base_url_small": "https://claude.vocareum.com",
+    "model_large": "anthropic:claude-sonnet-5-5",
+    "base_url_large": "https://claude.vocareum.com",
+    "embedding_profile": "local",
+    "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512",
+    "reranker": "local:cross-encoder/ms-marco-MiniLM-L6-v2"
+  },
+  "prices": "Anthropic list prices (Claude API models overview and prompt-caching docs), checked 2026-11-30. Cache reads 0.1x input (Sonnet 5.5: $0.10), 5-minute cache writes 1.25x, 1-hour writes 2x. The Vocareum proxy may bill differently. OpenAI models are not listed: no verified price, their cost is reported as n/a (tokens are still counted).",
+  "seconds": 2203,
+  "summary": {
+    "turns": 198,
+    "messages": 198,
+    "confirmations": 0,
+    "routes": {
+      "account": {
+        "latency_s": {
+          "n": 36,
+          "p50": 7.65,
+          "p95": 10.808,
+          "mean": 8.177
+        },
+        "first_event_s": {
+          "n": 36,
+          "p50": 0.275,
+          "p95": 0.9,
+          "mean": 0.399
+        },
+        "llm_calls_mean": 4.56,
+        "cost_per_ticket_usd": {
+          "n": 36,
+          "p50": 0.009879,
+          "p95": 0.014684,
+          "mean": 0.00995
+        },
+        "cost_reply_usd": {
+          "n": 36,
+          "p50": 0.009761,
+          "p95": 0.014486,
+          "mean": 0.009866
+        },
+        "outcomes": {
+          "needs_info": 25,
+          "resolved": 24
+        }
+      },
+      "escalation": {
+        "latency_s": {
+          "n": 34,
+          "p50": 6.665,
+          "p95": 14.49,
+          "mean": 8.248
+        },
+        "first_event_s": {
+          "n": 34,
+          "p50": 0.239,
+          "p95": 0.601,
+          "mean": 0.334
+        },
+        "llm_calls_mean": 5.15,
+        "cost_per_ticket_usd": {
+          "n": 34,
+          "p50": 0.002814,
+          "p95": 0.01657,
+          "mean": 0.005713
+        },
+        "cost_reply_usd": {
+          "n": 34,
+          "p50": 0.002739,
+          "p95": 0.016459,
+          "mean": 0.005579
+        },
+        "outcomes": {
+          "escalated": 39
+        }
+      },
+      "knowledge": {
+        "latency_s": {
+          "n": 66,
+          "p50": 8.527,
+          "p95": 11.325,
+          "mean": 7.972
+        },
+        "first_event_s": {
+          "n": 66,
+          "p50": 0.24,
+          "p95": 0.578,
+          "mean": 0.278
+        },
+        "llm_calls_mean": 5.47,
+        "cost_per_ticket_usd": {
+          "n": 66,
+          "p50": 0.005011,
+          "p95": 0.006197,
+          "mean": 0.004525
+        },
+        "cost_reply_usd": {
+          "n": 66,
+          "p50": 0.004822,
+          "p95": 0.006013,
+          "mean": 0.004355
+        },
+        "outcomes": {
+          "needs_info": 1,
+          "resolved": 105
+        }
+      },
+      "smalltalk": {
+        "latency_s": {
+          "n": 4,
+          "p50": 0.539,
+          "p95": 0.563,
+          "mean": 0.543
+        },
+        "first_event_s": {
+          "n": 0
+        },
+        "llm_calls_mean": 1.75,
+        "cost_per_ticket_usd": {
+          "n": 4,
+          "p50": 0.000133,
+          "p95": 0.000134,
+          "mean": 0.000112
+        },
+        "cost_reply_usd": {
+          "n": 4,
+          "p50": 0.0,
+          "p95": 0.0,
+          "mean": 0.0
+        },
+        "outcomes": {
+          "resolved": 4
+        }
+      }
+    },
+    "nodes": {
+      "account": {
+        "n": 42,
+        "p50": 4.892,
+        "p95": 6.4,
+        "mean": 5.061
+      },
+      "classifier": {
+        "n": 136,
+        "p50": 1.785,
+        "p95": 2.368,
+        "mean": 1.862
+      },
+      "context_loader": {
+        "n": 136,
+        "p50": 0.259,
+        "p95": 0.747,
+        "mean": 0.335
+      },
+      "escalation": {
+        "n": 34,
+        "p50": 3.092,
+        "p95": 4.536,
+        "mean": 3.285
+      },
+      "knowledge": {
+        "n": 75,
+        "p50": 5.634,
+        "p95": 8.461,
+        "mean": 5.261
+      },
+      "memory_consolidation": {
+        "n": 140,
+        "p50": 0.002,
+        "p95": 0.004,
+        "mean": 0.002
+      },
+      "persist": {
+        "n": 140,
+        "p50": 0.028,
+        "p95": 0.041,
+        "mean": 0.029
+      },
+      "preprocess": {
+        "n": 140,
+        "p50": 0.004,
+        "p95": 0.006,
+        "mean": 0.004
+      },
+      "query_builder": {
+        "n": 136,
+        "p50": 2.171,
+        "p95": 2.675,
+        "mean": 1.674
+      },
+      "smalltalk": {
+        "n": 4,
+        "p50": 0.001,
+        "p95": 0.003,
+        "mean": 0.001
+      },
+      "supervisor": {
+        "n": 136,
+        "p50": 0.006,
+        "p95": 0.014,
+        "mean": 0.007
+      },
+      "tools": {
+        "n": 41,
+        "p50": 0.079,
+        "p95": 2.212,
+        "mean": 0.945
+      }
+    },
+    "models": {
+      "anthropic:claude-haiku-5-5": {
+        "calls": 521,
+        "latency_s": {
+          "n": 521,
+          "p50": 1.776,
+          "p95": 2.387,
+          "mean": 1.807
+        },
+        "input_tokens": 635965,
+        "cache_read_share": 0.686,
+        "cache_write_tokens": 0,
+        "output_tokens": 37740,
+        "cost_usd": 0.0432
+      },
+      "anthropic:claude-sonnet-5-5": {
+        "calls": 186,
+        "latency_s": {
+          "n": 186,
+          "p50": 2.759,
+          "p95": 4.201,
+          "mean": 2.8
+        },
+        "input_tokens": 515580,
+        "cache_read_share": 0.611,
+        "cache_write_tokens": 93195,
+        "output_tokens": 32957,
+        "cost_usd": 0.8083
+      }
+    },
+    "fan_out": {
+      "nodes": [
+        "classifier",
+        "context_loader",
+        "query_builder"
+      ],
+      "sum_s": {
+        "n": 136,
+        "p50": 4.191,
+        "p95": 5.36,
+        "mean": 3.87
+      },
+      "wall_s": {
+        "n": 136,
+        "p50": 2.198,
+        "p95": 2.784,
+        "mean": 2.198
+      }
+    },
+    "repeat_pass": {
+      "first_latency_s": {
+        "n": 58,
+        "p50": 9.091,
+        "p95": 13.057,
+        "mean": 9.608
+      },
+      "repeat_latency_s": {
+        "n": 58,
+        "p50": 3.089,
+        "p95": 12.237,
+        "mean": 5.623
+      },
+      "first_cost_usd": {
+        "n": 58,
+        "p50": 0.00524,
+        "p95": 0.015018,
+        "mean": 0.006837
+      },
+      "repeat_cost_usd": {
+        "n": 58,
+        "p50": 0.000353,
+        "p95": 0.014339,
+        "mean": 0.003973
+      },
+      "repeat_handled_by": {
+        "knowledge": 40,
+        "account": 13,
+        "escalation": 5
+      }
+    },
+    "confirm_latency_s": {
+      "n": 0
+    },
+    "caches": {
+      "cumulative_after_set": {
+        "routing": {
+          "query_embedding": [
+            4,
+            83
+          ],
+          "retrieval": [
+            14,
+            97
+          ],
+          "answer": [
+            6,
+            20
+          ]
+        },
+        "answers_first": {
+          "query_embedding": [
+            4,
+            153
+          ],
+          "retrieval": [
+            15,
+            212
+          ],
+          "answer": [
+            6,
+            66
+          ]
+        },
+        "answers_repeat": {
+          "query_embedding": [
+            38,
+            191
+          ],
+          "retrieval": [
+            22,
+            284
+          ],
+          "answer": [
+            43,
+            73
+          ]
+        }
+      }
+    },
+    "total_cost_usd": 1.0819,
+    "n5": {
+      "knowledge_p50_s": 8.527,
+      "knowledge_p95_s": 11.325
+    }
+  }
+}
