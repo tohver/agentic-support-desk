@@ -66,6 +66,18 @@ def route(
     [
         (cls(issue_type=IssueType.BOOKINGS), BLOCKED, {}, (Route.ESCALATION, "blocked_sensitive")),
         (cls(issue_type=IssueType.CLUBS), BLOCKED, {}, (Route.KNOWLEDGE, "knowledge")),
+        (  # I-10: an app issue that needs the account is not self-service for a blocked account
+            cls(issue_type=IssueType.APP, requires_account_action=True),
+            BLOCKED,
+            {},
+            (Route.ESCALATION, "blocked_sensitive"),
+        ),
+        (
+            cls(issue_type=IssueType.APP, requires_account_action=True),
+            KNOWN,
+            {},
+            (Route.ACCOUNT, "account_action"),
+        ),
         (cls(human_requested=True), KNOWN, {}, (Route.ESCALATION, "human_requested")),
         (
             cls(urgency="critical", sentiment="negative"),
