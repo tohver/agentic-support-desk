@@ -13,9 +13,9 @@ different cost of being wrong.
 ## Decision
 
 Two tiers, resolved by one factory (`llm.py`) from `MODEL_SMALL` / `MODEL_LARGE` for the active
-profile (defaults on the Vocareum and OpenAI profiles: `gpt-5.4-mini` / `gpt-5.5`; on the Anthropic
-profile: `claude-haiku-5-5` / `claude-sonnet-5-5`). The M6 evaluation and calibration ran on the
-Anthropic profile, because the Vocareum OpenAI budget ran out.
+profile (defaults on the OpenAI profile: `gpt-5.4-mini` / `gpt-5.5`; on the Anthropic profile:
+`claude-haiku-5-5` / `claude-sonnet-5-5`). The evaluation and calibration ran on the Anthropic
+profile, because the OpenAI budget ran out.
 
 The settings below are written for the OpenAI models. On Claude 5.x the factory maps them: the
 effort setting becomes `output_config.effort` ("none" → `low`, the lowest level), no temperature is

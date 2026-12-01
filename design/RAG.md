@@ -96,7 +96,7 @@ Gate at the old threshold (0.6754); [after headers](../reports/eval_2026-11-30_i
   per query) and the dense cosine (0.44) were no better.
 * **Condensing** long messages into a short search question (small model, the same call that
   already rewrites follow-ups and translations) made the score usable: AUC 0.29 → 0.70.
-* **End to end** on 60 new answer questions in everyday wording: the M10 system answered 4 of the
+* **End to end** on 60 new answer questions in everyday wording: the previous system answered 4 of the
   30 test questions, the new one 18 (all correct), with no more wrong answers sent overall
   ([evaluation](EVALUATION.md)).
 * **Price:** +2.2 s p50 on messages longer than 12 words, because the search waits for the
@@ -116,14 +116,14 @@ Gate at the old threshold (0.6754); [after headers](../reports/eval_2026-11-30_i
    messages would be harder; the set should be extended with real or adversarial queries.
 2. **The follow-ups do not test the rewrite well.** 7 of 24 follow-ups are self-contained, so only
    17 really depend on the earlier turn, and even without the rewrite dense search finds most of
-   them. The multi-turn conversation suite (M7) tests this more directly.
+   them. The multi-turn conversation suite tests this more directly.
 3. **The re-ranker score alone is not a safe evidence gate.** Six of seven unanswerable questions get
    a top score ≤ 0.014, but "How do I become a PulseFit franchise owner?" scores 0.867 against the
    age-rules article. This is why the answer step adds a groundedness check and a calibrated
-   confidence model (M6) instead of relying on one threshold.
-4. **Latency is dominated by remote calls, not search.** The query embedding through the proxy takes
+   confidence model instead of relying on one threshold.
+4. **Latency is dominated by remote calls, not search.** The query embedding through a remote endpoint took
    0.6–1.2 s, re-ranking ~0.4 s, the SQL searches ~12 ms. Caching and parallel steps are addressed in
-   M9.
+   [performance](PERFORMANCE.md).
 
 ## Engineering notes
 
@@ -131,7 +131,7 @@ Gate at the old threshold (0.6754); [after headers](../reports/eval_2026-11-30_i
   dense query went from 52 ms to 11 ms on Docker/Windows with an identical top-30.
 * Full-text search uses OR semantics over stemmed lexemes; `websearch_to_tsquery` (AND) matched almost
   nothing for natural-language questions.
-* Since M9 the full-text query keeps only the rarest ≤ 4 query lexemes (document frequency ≤ 5 %,
+* The full-text query now keeps only the rarest ≤ 4 query lexemes (document frequency ≤ 5 %,
   from `kb.lexeme_stats`): p95 at 100k chunks 1.9 s → 68 ms, the same Recall@5 / MRR after
   re-ranking (0.996 / 0.959 vs 0.996 / 0.957). The search also starts speculatively in the query
   builder, in parallel with the classifier ([design/PERFORMANCE.md](PERFORMANCE.md)).

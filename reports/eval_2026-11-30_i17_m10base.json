@@ -779,9 +779,9 @@
     "models": {
       "model_profile": "anthropic",
       "model_small": "anthropic:claude-haiku-5-5",
-      "base_url_small": "https://claude.vocareum.com",
+      "base_url_small": "(custom endpoint)",
       "model_large": "anthropic:claude-sonnet-5-5",
-      "base_url_large": "https://claude.vocareum.com",
+      "base_url_large": "(custom endpoint)",
       "embedding_profile": "local",
       "embedding": "local:Snowflake/snowflake-arctic-embed-m-v1.5:512",
       "reranker": "local:cross-encoder/ms-marco-MiniLM-L6-v2"

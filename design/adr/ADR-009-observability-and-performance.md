@@ -1,12 +1,12 @@
 # ADR-009: Observability and performance levers
 
-Status: accepted (M9, 2026-11-30)
+Status: accepted (2026-11-30)
 
 ## Context
 
-The service needs traces, logs and metrics that show where a reply's time and money go (01: F10,
+The service needs traces, logs and metrics that show where a reply's time and money go (targets
 N5, N7), and the levers that reduce them should be kept only if a measurement supports them. The
-models run through a course proxy (Claude Haiku 5.5 / Sonnet 5.5) with ~1.5 s per call.
+models run through an intermediary endpoint (Claude Haiku 5.5 / Sonnet 5.5) with ~1.5 s per call.
 
 ## Decision
 
@@ -39,11 +39,11 @@ models run through a course proxy (Claude Haiku 5.5 / Sonnet 5.5) with ~1.5 s pe
 
 * N7 is reported per route (knowledge $0.0047, account $0.0091, escalation $0.0043 per ticket at
   list prices). N5 is **not** met (knowledge p50 6.6 s): three sequential model calls of ≥ 1.5 s
-  each. The groundedness check is one of them; in M9 it had weight 0 in the confidence model
-  (I-12). M10 made it informative (stricter prompt, weight 0.27), so it stays on the path.
+  each. The groundedness check is one of them; at first it had weight 0 in the confidence
+  model; a stricter prompt made it informative (stricter prompt, weight 0.27), so it stays on the path.
 * Answer text is not streamed token by token; the first progress event arrives after ~0.4 s.
 * The answer cache, rate limiter and per-ticket lock are in-process: several API workers need a
-  shared store (I-21).
+  shared store.
 * Alternatives not taken: OpenTelemetry directly (Langfuse already speaks it and adds the LLM
   views); LangSmith (hosted, decision D5 chose self-hosting); a speculative answer in parallel
   with the classifier (~1.7 s faster, but a Sonnet call wasted on ~45 % of messages).

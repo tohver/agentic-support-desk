@@ -4,7 +4,7 @@
 
 ## Context
 
-Support tools must be available over MCP (F12) for external clients. LangGraph agents need the same
+Support tools must be available over MCP for external clients. LangGraph agents need the same
 operations. The usual bridge, `langchain-mcp-adapters` 0.3.2, requires `mcp<2`, while the current
 FastMCP (4.x) is built on `mcp` 2.x.
 
