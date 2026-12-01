@@ -129,10 +129,10 @@ heavier groundedness weight, answers with one unsupported sentence fall below th
 often, and the groundedness verdicts vary between runs. This blocked both wrong answers sent
 before (`a148`, `a150`) and escalates 5 hard questions that were answered correctly.
 
-## Final evaluation results
+## Results before everyday wording
 
 Full report: [`reports/eval_2026-11-30.md`](../reports/eval_2026-11-30.md), all suites on the
-final code. Models as below (profile `anthropic`, Claude Haiku 5.5 / Sonnet 5.5, effort `low`;
+code before the everyday-wording changes. Models as below (profile `anthropic`, Claude Haiku 5.5 / Sonnet 5.5, effort `low`;
 local embeddings and re-ranker). All languages were run this time (German and Polish included).
 
 ### Targets (test split)

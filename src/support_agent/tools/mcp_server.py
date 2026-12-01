@@ -21,7 +21,7 @@ from fastmcp.server.auth.providers.jwt import JWTVerifier
 from fastmcp.server.dependencies import get_access_token
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from support_agent.auth import AUDIENCE, ISSUER
+from support_agent.auth import AUDIENCE, ISSUER, require_private_jwt_secret
 from support_agent.config import Settings, get_settings
 from support_agent.tools.registry import SPECS
 from support_agent.tools.services import CustomerServices, utcnow
@@ -147,6 +147,7 @@ def build_mcp_server(
 
 
 def main() -> None:  # pragma: no cover - manual entry point
+    require_private_jwt_secret()
     build_mcp_server().run(transport="http", host="127.0.0.1", port=8765)
 
 

@@ -18,6 +18,7 @@ from fastapi import FastAPI
 
 from support_agent.api.routes import router
 from support_agent.api.service import AppServices
+from support_agent.auth import require_private_jwt_secret
 from support_agent.compat import use_selector_loop_policy
 from support_agent.config import get_settings
 from support_agent.graph.deps import GraphDeps
@@ -48,6 +49,7 @@ async def production_services() -> AsyncIterator[AppServices]:
     from support_agent.memory import LongTermMemory, postgres_store
 
     settings = get_settings()
+    require_private_jwt_secret(settings)  # before anything is loaded
     sf = get_sessionmaker()
     deps = GraphDeps.from_settings(settings, sf)
     async with (

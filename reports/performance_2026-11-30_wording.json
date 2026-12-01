@@ -45,8 +45,8 @@
           "mean": 0.009866
         },
         "outcomes": {
-          "needs_info": 25,
-          "resolved": 24
+          "needs_info": 18,
+          "resolved": 18
         }
       },
       "escalation": {
@@ -76,7 +76,7 @@
           "mean": 0.005579
         },
         "outcomes": {
-          "escalated": 39
+          "escalated": 34
         }
       },
       "knowledge": {
@@ -107,7 +107,7 @@
         },
         "outcomes": {
           "needs_info": 1,
-          "resolved": 105
+          "resolved": 65
         }
       },
       "smalltalk": {
@@ -231,7 +231,7 @@
         "calls": 186,
         "latency_s": {
           "n": 186,
-          "p50": 2.759,
+          "p50": 2.76,
           "p95": 4.201,
           "mean": 2.8
         },
