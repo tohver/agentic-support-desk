@@ -77,8 +77,11 @@ with st.sidebar:
         st.caption(f"Ticket `{st.session_state.ticket}`")
     st.divider()
     st.caption(
-        "Try: “How do I freeze my membership?”, “Cancel my next class”, "
-        "“I was charged twice”, “I want to talk to a person”."
+        "Try:\n"
+        "- How do I freeze my membership?\n"
+        "- Cancel my next class\n"
+        "- I was charged twice\n"
+        "- I want to talk to a person"
     )
 
 chat, panel = st.columns([3, 2], gap="large")
