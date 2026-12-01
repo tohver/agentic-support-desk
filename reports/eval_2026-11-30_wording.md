@@ -1,8 +1,8 @@
-# Evaluation report 2026-11-30_i17
+# Evaluation report 2026-11-30_wording
 
 ## Knowledge answers and calibration
 
-Data set: `data/eval/answers.jsonl` (test split: 113 questions). Run: `reports/runs/answers_2026-11-30_i17.jsonl`. Confidence model: logistic, fitted 2026-11-30T20:39:12+00:00. Thresholds: evidence 0.0764, answer 0.7895.
+Data set: `data/eval/answers.jsonl` (test split: 113 questions). Run: `reports/runs/answers_2026-11-30_wording.jsonl`. Confidence model: logistic, fitted 2026-11-30T20:39:12+00:00. Thresholds: evidence 0.0764, answer 0.7895.
 
 | Split | Answered | Faithfulness (N2) | Correctness | Required facts | Correct coverage | Escalation precision | Escalation recall | Abstention recall |
 |---|---|---|---|---|---|---|---|---|
@@ -25,7 +25,7 @@ Wrong or unfaithful answers sent on the test split: **2**.
 
 Calibration on the test split (92 scored answers, 88 correct): ECE **0.123**, Brier 0.086; uncalibrated baseline (top score × groundedness) ECE 0.218, Brier 0.150.
 
-![Reliability diagram](reliability_2026-11-30_i17.png)
+![Reliability diagram](reliability_2026-11-30_wording.png)
 
 Latency per stage (all questions, ms): rewrite p50 1547 / p95 2103, retrieve p50 4302 / p95 15045, answer p50 2664 / p95 3583, grounding p50 1850 / p95 3429.
 
@@ -43,7 +43,7 @@ Answers judged wrong or unfaithful (test split, before the threshold):
 
 ## Conversations
 
-Data set: `data/eval/conversations.yaml` (17 scenarios, real models, a copy of the database). Run: `reports/runs/conversations_2026-11-30_i17.jsonl` (311 s).
+Data set: `data/eval/conversations.yaml` (17 scenarios, real models, a copy of the database). Run: `reports/runs/conversations_2026-11-30_wording.jsonl` (311 s).
 
 Scenarios passed: **17/17**; checks passed 50/50; long-term memory scenarios **6/6**.
 

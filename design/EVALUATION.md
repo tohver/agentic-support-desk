@@ -99,7 +99,7 @@ provisional values of the first graph version (confidence = top score × grounde
 
 ## Latest results: everyday wording
 
-Full report: [`reports/eval_2026-11-30_i17.md`](../reports/eval_2026-11-30_i17.md). The knowledge
+Full report: [`reports/eval_2026-11-30_wording.md`](../reports/eval_2026-11-30_wording.md). The knowledge
 base headers now carry customer questions in everyday words, and long messages are condensed into
 a short search question before the search ([RAG](RAG.md)). The answers suite was run again on the
 whole set (288 questions) and the thresholds refitted; routing is unchanged.
@@ -107,7 +107,7 @@ whole set (288 questions) and the thresholds refitted; routing is unchanged.
 | Test split | Before | After |
 |---|---|---|
 | Plain answerable questions answered (all correct) | 42/47 | **46/47** |
-| Everyday-wording questions answered (all correct) | **4/30** (system before the change, [run](../reports/eval_2026-11-30_i17_m10base.md)) | **18/30** (+1 partial; 3 handed to the account agent, 9 escalated) |
+| Everyday-wording questions answered (all correct) | **4/30** (system before the change, [run](../reports/eval_2026-11-30_wording-old-system.md)) | **18/30** (+1 partial; 3 handed to the account agent, 9 escalated) |
 | Hard questions sent (correct) | 15 (13) | 9 (7) |
 | Unanswerable questions escalated | 16/16 | 16/16 |
 | Faithfulness of sent answers (N2) | 0.965 (57 sent) | **0.973** (73 sent) |

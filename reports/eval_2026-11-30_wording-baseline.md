@@ -1,4 +1,4 @@
-# Evaluation report 2026-11-30_i17_before
+# Evaluation report 2026-11-30_wording-baseline
 
 ## Retrieval
 

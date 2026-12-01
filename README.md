@@ -16,7 +16,7 @@ measured on labelled data, and every reply can be traced.
 ## Results
 
 Measured with Claude Haiku 5.5 / Sonnet 5.5 on held-out test splits
-([latest report](reports/eval_2026-11-30_i17.md), [routing and memory](reports/eval_2026-11-30.md),
+([latest report](reports/eval_2026-11-30_wording.md), [routing and memory](reports/eval_2026-11-30.md),
 [method](design/EVALUATION.md), [latency and cost](design/PERFORMANCE.md)):
 
 | | Target | Result |

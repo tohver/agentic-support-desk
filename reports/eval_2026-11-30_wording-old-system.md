@@ -1,8 +1,8 @@
-# Evaluation report 2026-11-30_i17_m10base
+# Evaluation report 2026-11-30_wording-old-system
 
 ## Knowledge answers and calibration
 
-Data set: `data/eval/answers.jsonl` (test split: 30 questions). Run: `reports/runs/answers-m10-everyday_2026-11-30.jsonl`. Confidence model: logistic, fitted 2026-11-30T04:57:10+00:00. Thresholds: evidence 0.6754, answer 0.7899.
+Data set: `data/eval/answers.jsonl` (test split: 30 questions). Run: `reports/runs/answers-old-system_2026-11-30.jsonl`. Confidence model: logistic, fitted 2026-11-30T04:57:10+00:00. Thresholds: evidence 0.6754, answer 0.7899.
 
 | Split | Answered | Faithfulness (N2) | Correctness | Required facts | Correct coverage | Escalation precision | Escalation recall | Abstention recall |
 |---|---|---|---|---|---|---|---|---|
@@ -19,7 +19,7 @@ Wrong or unfaithful answers sent on the test split: **0**.
 
 Calibration on the test split (24 scored answers, 21 correct): ECE **0.734**, Brier 0.712; uncalibrated baseline (top score × groundedness) ECE 0.761, Brier 0.726.
 
-![Reliability diagram](reliability_2026-11-30_i17_m10base.png)
+![Reliability diagram](reliability_2026-11-30_wording-old-system.png)
 
 Latency per stage (all questions, ms): rewrite p50 0 / p95 2160, retrieve p50 9149 / p95 23021, answer p50 2737 / p95 3781, grounding p50 1913 / p95 2592.
 
