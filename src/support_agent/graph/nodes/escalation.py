@@ -47,7 +47,7 @@ REPLY = (
     "me, so you will not need to repeat it. A specialist will get back to you {response_time}. "
     "Your reference is {ticket_id}."
 )
-# after a partial KB answer (I-11): the answered part first, then the hand-off for the rest
+# after a partial KB answer: the answered part first, then the hand-off for the rest
 PARTIAL_REPLY = (
     "{answer}\n\nFor the rest of your question, I have passed your request to our {team} team. "
     "A specialist will get back to you {response_time}. Your reference is {ticket_id}."

@@ -39,7 +39,7 @@ class RateLimiter:
     """Sliding window per key, in process memory.
 
     One API process holds all counters; several workers would need a shared store (Redis or a
-    table), which is noted in DECISIONS.md.
+    table).
     """
 
     def __init__(self, per_minute: int, window_s: float = 60.0) -> None:

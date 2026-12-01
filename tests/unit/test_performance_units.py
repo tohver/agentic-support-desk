@@ -60,7 +60,7 @@ def test_prompt_cache_off_and_other_providers_send_no_markers() -> None:
     payload = off._get_request_payload([SystemMessage("s"), HumanMessage("h")])  # type: ignore[attr-defined]
     assert "cache_control" not in str(payload)
     openai = chat_model(
-        Tier.LARGE, settings=_settings(model_profile=ModelProfile.GATEWAY, gateway_api_key="k")
+        Tier.LARGE, settings=_settings(model_profile=ModelProfile.OPENAI, openai_api_key="k")
     )
     assert cache_tail_kwargs(openai) == {}
 

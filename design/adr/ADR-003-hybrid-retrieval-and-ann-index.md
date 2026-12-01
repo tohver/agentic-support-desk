@@ -45,18 +45,18 @@ N6). Today one tenant has 261 chunks; the design should not need to change at 10
 * **Build environment.** Parallel HNSW builds need shared memory up to `maintenance_work_mem`; Docker's
   default 64 MB `/dev/shm` fails, so the compose file sets `shm_size: 4gb`.
 
-## Full-text search at scale: pruned query (revised in M9)
+## Full-text search at scale: pruned query (revised)
 
 The OR query over all query lexemes is fine at 261 chunks but took **p50 621 ms, p95 1.9 s at 100k
 chunks**, because common words (member, class, ...) match most rows and all of them are ranked.
-Since M9 the sparse search keeps only the rarest ≤ 4 query lexemes that occur in at most 5 % of
+Since then the sparse search keeps only the rarest ≤ 4 query lexemes that occur in at most 5 % of
 the chunks (BM25's IDF idea); document frequencies live in `kb.lexeme_stats`, rebuilt by every
 ingestion (`ts_stat`, 0.4 s at 100k chunks). Lexemes absent from the index are skipped, so they do
 not take the four slots.
 
 | 100k chunks, 231 queries | p50 | p95 | queries without a full-text match |
 |---|---|---|---|
-| every lexeme (M3–M8) | 621 ms | 1,942 ms | 1 |
+| every lexeme (before) | 621 ms | 1,942 ms | 1 |
 | **rarest ≤ 4 lexemes, df ≤ 5 % (chosen)** | **25 ms** | **68 ms** | 18 |
 | rarest ≤ 6, df ≤ 5 % | 26 ms | 113 ms | 18 |
 | rarest ≤ 4, df ≤ 10 % | 45 ms | 113 ms | 5 |
@@ -88,8 +88,8 @@ changes, measured in [RAG](../RAG.md#everyday-wording-2026-11-30):
 Vocabulary-gap queries passing the gate: 0.00 → 0.68; production Recall@5 / MRR on 423 queries
 0.936 / 0.842 → 0.992 / 0.940. Rejected: a larger re-ranker (bge-reranker-base separates these
 queries no better and costs 2.3 s per query on CPU) and the dense cosine as the gate signal. Price:
-+2.2 s p50 on long messages, because the search waits for the rewrite (I-23,
-[performance](../PERFORMANCE.md)).
++2.2 s p50 on long messages, because the search waits for the rewrite
+([performance](../PERFORMANCE.md)).
 
 ## Consequences
 

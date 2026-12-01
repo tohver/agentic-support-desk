@@ -1,4 +1,4 @@
-"""Latency and cost per route with real models (M9): p50/p95 per route and node, cost per ticket.
+"""Latency and cost per route with real models: p50/p95 per route and node, cost per ticket.
 
     uv run python scripts/benchmark_latency.py                    # full workload, writes a report
     uv run python scripts/benchmark_latency.py --no-prompt-cache  # baseline for the comparison

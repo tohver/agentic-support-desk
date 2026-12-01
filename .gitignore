@@ -2,10 +2,6 @@
 .env
 .env.*
 !.env.example
-# specification pack and v1 reference: kept locally, not published
-/docs/
-/solution/
-/KICKOFF_PROMPT.md
 # python / tooling
 .venv/
 __pycache__/

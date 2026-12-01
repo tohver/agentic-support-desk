@@ -102,7 +102,7 @@ class ConfirmationRequest(BaseModel):
     args: dict[str, Any]
     summary: str
     agent_message: str | None = None
-    requested_at: datetime | None = None  # the API lets a confirmation expire (I-9)
+    requested_at: datetime | None = None  # the API lets a confirmation expire
 
 
 SUMMARIES: dict[str, str] = {

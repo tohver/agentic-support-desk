@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 
 
 def recall_at_k(ranked: Sequence[str], relevant: Mapping[str, int], k: int) -> float:
-    """1.0 if at least one relevant item is in the top k (the definition in docs/04)."""
+    """1.0 if at least one relevant item is in the top k (the usual definition)."""
     return 1.0 if any(r in relevant for r in ranked[:k]) else 0.0
 
 

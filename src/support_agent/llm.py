@@ -33,11 +33,12 @@ from support_agent.config import (
 )
 from support_agent.rag.embeddings import HashingEmbeddings, LocalEmbeddings
 
-OPENAI_COMPATIBLE = {ModelProfile.GATEWAY.value, ModelProfile.OPENAI.value}
+OPENAI_COMPATIBLE = {ModelProfile.OPENAI.value}
 
 
-# Errors worth retrying that the provider SDKs do not retry themselves. Seen on the Gateway
-# proxy: an occasional response body with trailing data ("JSONDecodeError: Extra data").
+# Errors worth retrying that the provider SDKs do not retry themselves. Seen on an
+# OpenAI-compatible endpoint: an occasional response body with trailing data
+# ("JSONDecodeError: Extra data").
 TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     json.JSONDecodeError,
     httpx.TransportError,
@@ -74,9 +75,6 @@ class ModelSpec:
 
 def _endpoint(provider: str, settings: Settings) -> tuple[str | None, str | None]:
     """Return (api_key, base_url) for an OpenAI-compatible or Anthropic provider."""
-    if provider == ModelProfile.GATEWAY:
-        key = settings.gateway_api_key
-        return (key.get_secret_value() if key else None, settings.gateway_base_url)
     if provider == ModelProfile.OPENAI:
         key = settings.openai_api_key
         return (key.get_secret_value() if key else None, settings.openai_base_url)
@@ -295,8 +293,6 @@ def embedding_profile(settings: Settings | None = None) -> EmbeddingProfile:
     # Non-OpenAI chat profile: use OpenAI embeddings if a key exists, otherwise a local model.
     if settings.openai_api_key:
         return EmbeddingProfile.OPENAI
-    if settings.gateway_api_key:
-        return EmbeddingProfile.GATEWAY
     return EmbeddingProfile.LOCAL
 
 
@@ -308,7 +304,6 @@ def embedding_identity(settings: Settings | None = None) -> str:
         return f"local:{settings.local_embedding_model}:{settings.embedding_dimensions}"
     if profile is EmbeddingProfile.FAKE:
         return f"fake:hashing:{settings.embedding_dimensions}"
-    # Gateway proxies OpenAI, so both produce identical vectors for the same model.
     return f"openai:{settings.embedding_model}:{settings.embedding_dimensions}"
 
 
@@ -339,18 +334,28 @@ def embeddings(settings: Settings | None = None) -> Embeddings:
     return OpenAIEmbeddings(**params)
 
 
-def describe(settings: Settings | None = None) -> dict[str, Any]:
-    """Human-readable summary of the active configuration (no secrets)."""
+def _show_url(url: str | None, urls: bool) -> str:
+    if not url:
+        return "(provider default)"
+    return url if urls else "(custom endpoint)"
+
+
+def describe(settings: Settings | None = None, *, urls: bool = False) -> dict[str, Any]:
+    """Human-readable summary of the active configuration (no secrets).
+
+    Reports store this, so custom base URLs are only named; `urls=True` (the startup check)
+    prints them.
+    """
     settings = settings or get_settings()
     out: dict[str, Any] = {"model_profile": settings.model_profile.value}
     for tier in Tier:
         spec = resolve_model(tier, settings)
         out[f"model_{tier.value}"] = spec.label
-        out[f"base_url_{tier.value}"] = spec.base_url or "(provider default)"
+        out[f"base_url_{tier.value}"] = _show_url(spec.base_url, urls)
     eprofile = embedding_profile(settings)
     out["embedding_profile"] = eprofile.value
     out["embedding"] = embedding_identity(settings)
     if eprofile.value in OPENAI_COMPATIBLE:
-        out["embedding_base_url"] = _endpoint(eprofile.value, settings)[1] or "(provider default)"
+        out["embedding_base_url"] = _show_url(_endpoint(eprofile.value, settings)[1], urls)
     out["reranker"] = f"{settings.reranker.value}:{settings.reranker_model}"
     return out

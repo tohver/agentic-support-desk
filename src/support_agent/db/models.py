@@ -414,7 +414,7 @@ class LexemeStat(Base):
     """Document frequency of each full-text lexeme (`ts_stat`), refreshed by ingestion.
 
     The sparse search keeps only the rarest query lexemes (the IDF idea of BM25); frequent ones
-    match most chunks and dominate the cost of the OR query at scale (ADR-003, I-5).
+    match most chunks and dominate the cost of the OR query at scale (ADR-003).
     """
 
     __tablename__ = "lexeme_stats"

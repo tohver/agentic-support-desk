@@ -4,7 +4,7 @@ Status: accepted (2026-11-28)
 
 ## Context
 
-In v1 the account agent acted directly on what the model decided. In one test it tried to cancel a
+In the first prototype the account agent acted directly on what the model decided. In one test it tried to cancel a
 reservation using a list position as the id (`cancel_my_reservation("1")`) twice. Wrong bookings and
 cancellations cost the customer money (paid personal-training sessions, late-cancellation fees) and
 quota. Prompt rules alone cannot prevent this: a model can misread the request, and text in a
@@ -39,8 +39,8 @@ customer message can try to talk it out of asking.
 
 ## Consequences
 
-* One extra round trip for the customer on destructive actions; the UI shows yes/no buttons (M8).
+* One extra round trip for the customer on destructive actions; the UI shows yes/no buttons.
 * `interrupt()` re-executes the node on resume, so the node collects all confirmations first and is
   free of side effects before that point. Tests cover approve, decline, injection, the pending-message
   guard and resume after a simulated restart.
-* The API must check that the person answering the confirmation owns the thread (M8).
+* The API must check that the person answering the confirmation owns the thread.
