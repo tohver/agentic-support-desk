@@ -107,7 +107,7 @@ async def main() -> int:
     settings = Settings()
 
     print("Active configuration (no secrets):")
-    for key, value in describe(settings).items():
+    for key, value in describe(settings, urls=True).items():
         print(f"  {key:<20} {value}")
     print("Checks:")
     results = await asyncio.gather(
@@ -118,10 +118,6 @@ async def main() -> int:
     if not args.skip_reranker:
         check_reranker(settings)
     ok = all(results)
-    key = settings.openai_api_key
-    voc_key_in_openai = bool(key and key.get_secret_value().startswith("voc-"))
-    if not ok and settings.model_profile == "openai" and voc_key_in_openai:
-        print("  hint: OPENAI_API_KEY holds a Vocareum proxy key; use MODEL_PROFILE=vocareum.")
     print("RESULT:", "all required checks passed" if ok else "some required checks FAILED")
     return 0 if ok else 1
 
