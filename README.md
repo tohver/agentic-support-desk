@@ -113,7 +113,7 @@ turn, cache hit rates.
 With Docker (database, setup, API on :8000, demo UI on :8501):
 
 ```bash
-cp .env.example .env          # set MODEL_PROFILE and its key (anthropic | openai)
+cp .env.example .env          # set MODEL_PROFILE, its key and a random JWT_SECRET
 docker compose up --build
 docker compose --profile tracing up -d    # optional: Langfuse on :3000
 ```
@@ -127,7 +127,7 @@ uv run python scripts/check_models.py    # verifies profile, models, embeddings,
 uv run alembic upgrade head
 uv run python scripts/seed_db.py         # committed synthetic data (idempotent)
 uv run python scripts/ingest.py          # chunk + embed + index the knowledge base
-uv run pytest                            # 334 deterministic tests, no API key needed
+uv run pytest                            # 337 deterministic tests, no API key needed
 uv run python -m support_agent.api       # API on :8000 (OpenAPI docs at /docs)
 uv run --group ui streamlit run ui/app.py   # demo UI on :8501
 uv run python scripts/chat.py --customer cus_0002   # or talk to the graph in the terminal
@@ -187,7 +187,7 @@ scripts/             data generation, ingestion, evaluation, calibration, benchm
 data/seed, data/eval synthetic data and labelled evaluation sets (committed)
 reports/             evaluation and benchmark reports; reports/runs/ holds the recorded runs
 design/              architecture, RAG, evaluation, performance, API, ADRs
-tests/               unit (176), integration (93), graph (46), API (19)
+tests/               unit (179), integration (93), graph (46), API (19)
 ```
 
 ## Known limitations

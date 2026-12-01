@@ -1,9 +1,26 @@
-"""API helpers without a server: SSE parsing (client) and the rate limiter."""
+"""API helpers without a server: SSE parsing (client), the rate limiter, the secret check."""
 
 from __future__ import annotations
 
+import secrets
+
+import pytest
+
 from support_agent.api.client import parse_sse
 from support_agent.api.security import RateLimiter
+from support_agent.auth import InsecureSecretError, require_private_jwt_secret
+from support_agent.config import DEV_JWT_SECRET, EXAMPLE_JWT_SECRET, Settings
+
+
+@pytest.mark.parametrize("public", [DEV_JWT_SECRET, EXAMPLE_JWT_SECRET])
+def test_published_jwt_secrets_are_refused(public: str) -> None:
+    with pytest.raises(InsecureSecretError, match="JWT_SECRET"):
+        require_private_jwt_secret(Settings(_env_file=None, jwt_secret=public))  # type: ignore[call-arg]
+
+
+def test_a_random_jwt_secret_is_accepted() -> None:
+    own = secrets.token_urlsafe(48)
+    require_private_jwt_secret(Settings(_env_file=None, jwt_secret=own))  # type: ignore[call-arg]
 
 
 def test_parse_sse_reads_events_and_skips_pings() -> None:

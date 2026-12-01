@@ -16,6 +16,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
+# Signing secrets that are published in this repository; tokens signed with them can be forged.
+DEV_JWT_SECRET = "dev-only-secret-change-me-in-production-0123456789"
+EXAMPLE_JWT_SECRET = "change-me-to-a-random-string-of-at-least-32-bytes"
+PUBLIC_JWT_SECRETS = frozenset({DEV_JWT_SECRET, EXAMPLE_JWT_SECRET})
+
 
 class ModelProfile(StrEnum):
     """How chat models (and by default embeddings) are reached."""
@@ -121,7 +126,9 @@ class Settings(BaseSettings):
 
     # --- service --------------------------------------------------------------------------
     default_tenant: str = "pulsefit"
-    jwt_secret: SecretStr = SecretStr("dev-only-secret-change-me-in-production-0123456789")
+    # The default (and the .env.example value) are public: fine for tests, refused by the API and
+    # the MCP server at start-up (`auth.require_private_jwt_secret`).
+    jwt_secret: SecretStr = SecretStr(DEV_JWT_SECRET)
     jwt_algorithm: str = "HS256"
     rate_limit_per_minute: int = 30  # API requests per customer (messages, confirmations)
     max_message_chars: int = 4000

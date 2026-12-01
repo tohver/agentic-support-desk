@@ -46,6 +46,7 @@ the turn and is the Langfuse trace id when tracing is on.
 | Threat | Control | Test |
 |---|---|---|
 | Spoofed identity | Customer and tenant only from a signed JWT (issuer, audience, expiry required); request bodies reject unknown fields | missing / malformed / wrong secret / expired / wrong audience → 401; `customer_id` in a body → 422 |
+| Forged tokens with a published secret | The API and the MCP server refuse to start when `JWT_SECRET` is the default or the `.env.example` value | both public values rejected, a random one accepted |
 | Reading or acting on another customer's ticket | Every ticket call checks tenant and customer; others get 404, the same as an unknown id | GET, message, confirm, list with another customer's token |
 | Confirming someone else's or a stale action | Owner check; the answer must match the pending `tool_call_id`; a confirmation older than `CONFIRMATION_TTL_MINUTES` (15) is declined and 410 is returned | wrong action → 409; expired → 410 and the booking is unchanged |
 | Skipping the confirmation | The graph interrupts before every destructive tool, whatever the text says | injected "already confirmed" text → confirmation still requested |

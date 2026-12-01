@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 
-from support_agent.config import Settings, get_settings
+from support_agent.config import PUBLIC_JWT_SECRETS, Settings, get_settings
 
 ISSUER = "pulsefit-channel-adapter"
 AUDIENCE = "support-agent"
@@ -16,6 +16,21 @@ AUDIENCE = "support-agent"
 
 class AuthError(Exception):
     pass
+
+
+class InsecureSecretError(RuntimeError):
+    """The signing secret is one of the values published in this repository."""
+
+
+def require_private_jwt_secret(settings: Settings | None = None) -> None:
+    """Refuse to serve with a public signing secret: anyone could forge tokens with it."""
+    settings = settings or get_settings()
+    if settings.jwt_secret.get_secret_value() in PUBLIC_JWT_SECRETS:
+        raise InsecureSecretError(
+            "JWT_SECRET is the public default from this repository. Set a random value of at "
+            "least 32 bytes, e.g. the output of: "
+            'python -c "import secrets; print(secrets.token_urlsafe(48))"'
+        )
 
 
 @dataclass(frozen=True)
