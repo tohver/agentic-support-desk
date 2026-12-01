@@ -330,6 +330,7 @@ async def test_destructive_tool_waits_for_confirmation(
     assert pending.outcome == Outcome.AWAITING_CONFIRMATION
     assert pending.confirmation is not None
     assert pending.confirmation.args == {"booking_id": booking}
+    assert "UTC" not in pending.confirmation.summary  # local time of the tenant
     assert booking in await upcoming_bookings(sf, ANNA)  # nothing happened yet
     with pytest.raises(PendingConfirmationError):
         await send_message(graph, t, "hello?")

@@ -41,6 +41,7 @@ class Company:
 
     name: str
     business: str = ""
+    timezone: str = "UTC"  # local time for dates and times shown to customers
 
 
 _COMPANIES: dict[str, Company] = {}
@@ -53,8 +54,12 @@ async def company_of(session_factory: async_sessionmaker[AsyncSession], tenant_i
 
         async with session_factory() as session:
             tenant = await session.get(m.Tenant, tenant_id)
-        business = str((tenant.policy or {}).get("business", "")) if tenant else ""
-        _COMPANIES[tenant_id] = Company(tenant.name if tenant else tenant_id, business)
+        policy = (tenant.policy or {}) if tenant else {}
+        _COMPANIES[tenant_id] = Company(
+            tenant.name if tenant else tenant_id,
+            str(policy.get("business", "")),
+            str(policy.get("timezone", "UTC")),
+        )
     return _COMPANIES[tenant_id]
 
 

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -88,6 +89,14 @@ class CustomerServices:
             tenant = await session.get(m.Tenant, self.tenant_id)
             self._policy = dict(tenant.policy) if tenant else {}
         return self._policy
+
+    @staticmethod
+    def _zone(policy: dict[str, Any]) -> ZoneInfo:
+        return ZoneInfo(str(policy.get("timezone", "UTC")))
+
+    def _local(self, value: datetime, policy: dict[str, Any]) -> datetime:
+        """Times are stored in UTC and shown to customers in the tenant's local time."""
+        return value.astimezone(self._zone(policy))
 
     async def _customer(self, session: AsyncSession, *, lock: bool = False) -> m.Customer | None:
         stmt = select(m.Customer).where(
@@ -305,10 +314,10 @@ class CustomerServices:
                     "title": item.title,
                     "kind": item.kind,
                     "club": club.name,
-                    "starts_at": item.starts_at.isoformat(),
+                    "starts_at": self._local(item.starts_at, policy).isoformat(),
                     "status": booking.status.value,
-                    "free_cancellation_until": (
-                        item.starts_at - timedelta(hours=window)
+                    "free_cancellation_until": self._local(
+                        item.starts_at - timedelta(hours=window), policy
                     ).isoformat(),
                 }
             )
@@ -345,8 +354,8 @@ class CustomerServices:
                 stmt = stmt.where(m.Club.city.ilike(f"%{city}%"))
             if club:
                 stmt = stmt.where(m.Club.name.ilike(f"%{club}%"))
-            if on_date:
-                start = datetime.combine(on_date, datetime.min.time(), tzinfo=UTC)
+            if on_date:  # a local calendar day
+                start = datetime.combine(on_date, datetime.min.time(), tzinfo=self._zone(policy))
                 stmt = stmt.where(
                     m.BookableItem.starts_at >= start,
                     m.BookableItem.starts_at < start + timedelta(days=1),
@@ -358,7 +367,7 @@ class CustomerServices:
                 "title": item.title,
                 "kind": item.kind,
                 "club": club.name,
-                "starts_at": item.starts_at.isoformat(),
+                "starts_at": self._local(item.starts_at, policy).isoformat(),
                 "duration_min": item.duration_min,
                 "spots_left": max(0, item.capacity - item.booked_count),
                 "included_in_plan": item.min_plan_tier <= tier,
@@ -555,11 +564,12 @@ class CustomerServices:
                     )
                 )
             window = self._cancel_window_hours(item, policy)
+            starts = self._local(item.starts_at, policy)
             result = ToolResult.success(
-                f"Booked {item.title} on {item.starts_at:%a %d %b %H:%M} UTC.",
+                f"Booked {item.title} on {starts:%a %d %b %H:%M}.",
                 booking_id=booking_id,
                 charged=charged,
-                free_cancellation_until=(item.starts_at - timedelta(hours=window)).isoformat(),
+                free_cancellation_until=(starts - timedelta(hours=window)).isoformat(),
             )
             after = {"classes_used": sub.classes_used_this_period, "booked": item.booked_count}
             return _Change(result, before, after)

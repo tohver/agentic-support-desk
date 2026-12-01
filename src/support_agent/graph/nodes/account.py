@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from langchain_core.messages import (
     AIMessage,
@@ -151,8 +152,8 @@ async def preview_action(
         if match is not None:
             free = now < datetime.fromisoformat(match["free_cancellation_until"])
             fee = "free of charge" if free else "a late-cancellation fee applies"
-            when = match["starts_at"][:16].replace("T", " ")
-            return f"Cancel {match['title']} at {match['club']} on {when} UTC ({fee})"
+            when = f"{datetime.fromisoformat(match['starts_at']):%a %d %b %H:%M}"  # local time
+            return f"Cancel {match['title']} at {match['club']} on {when} ({fee})"
     return summarise_action(tool, args)
 
 
@@ -212,8 +213,9 @@ def build_account_agent(deps: GraphDeps) -> NodeFn:
             )
         )
         digest, history = llm_history(state["messages"], s.history_max_turns)
-        context = _context(state, digest, deps.now().date().isoformat())
         company = await company_of(deps.session_factory, state["ticket"].tenant_id)
+        today = deps.now().astimezone(ZoneInfo(company.timezone))
+        context = _context(state, digest, f"{today:%A %Y-%m-%d %H:%M} (local time)")
         # static instructions first (cacheable across customers), per-request context after
         system = SystemMessage(
             content=[
