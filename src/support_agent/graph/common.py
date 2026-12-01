@@ -16,7 +16,7 @@ from support_agent.graph.state import GraphState, TurnState
 log = logging.getLogger("support_agent.graph")
 
 # Tool results of earlier turns are cut to this length. Generous on purpose: follow-ups such as
-# "cancel the yoga one" need every id of an earlier list (lesson from v1).
+# "cancel the yoga one" need every id of an earlier list (a lesson from the first prototype).
 OLD_TOOL_RESULT_CHARS = 4000
 DIGEST_LINE_CHARS = 240
 
@@ -37,7 +37,7 @@ def log_decision(state: GraphState, node: str, event: str, **data: Any) -> None:
 
 @dataclass(frozen=True)
 class Company:
-    """The tenant as the prompts name it (I-14: no brand in the code)."""
+    """The tenant as the prompts name it (no brand in the code)."""
 
     name: str
     business: str = ""

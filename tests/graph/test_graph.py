@@ -506,7 +506,7 @@ async def test_knowledge_search_outage_escalates(
     assert result.outcome == Outcome.ESCALATED
 
 
-# ------------------------------------------------------------------------------ performance (M9)
+# ------------------------------------------------------------------------------ performance
 
 
 @pytest.fixture
@@ -554,7 +554,7 @@ async def test_query_builder_starts_the_search_early(
     assert knowledge.prefetched == ["How long can I freeze my membership?"]
 
 
-# ------------------------------------------------------------------------------ M10
+# ------------------------------------------------------------------------------ answer fixes
 
 
 async def test_partial_answer_is_sent_and_the_rest_escalated(

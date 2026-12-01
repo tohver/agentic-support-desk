@@ -42,7 +42,7 @@ class RetrievalConfig:
     final_k: int = 5
     rrf_k: int = 60
     ef_search: int = 40
-    # Pruned full-text query (I-5): keep at most `sparse_max_terms` query lexemes that occur in
+    # Pruned full-text query: keep at most `sparse_max_terms` query lexemes that occur in
     # at most `sparse_max_df` of the chunks, rarest first. None = every lexeme (plain OR query).
     sparse_max_df: float | None = 0.05
     sparse_max_terms: int = 4

@@ -1,4 +1,4 @@
-"""Semantic answer cache for generic knowledge answers (03 §7).
+"""Semantic answer cache for generic knowledge answers.
 
 A sent knowledge answer is reused for a later question whose standalone query embedding is at
 least `min_similarity` similar, in the same tenant, knowledge-base version and reply language.

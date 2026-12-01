@@ -1,4 +1,4 @@
-"""Calibrated answer confidence and the decision thresholds (03 §6).
+"""Calibrated answer confidence and the decision thresholds.
 
 `scripts/calibrate.py` fits a logistic regression on the calibration split of the labelled answer
 set and writes `config/calibration.json`: the coefficients plus every graph threshold, each with
@@ -73,7 +73,7 @@ class Calibration(BaseModel):
             answer_min_confidence=0.02,
             evidence_min_score=0.02,
             classifier_min_confidence=0.6,
-            rationale={"all": "provisional values from M5; run scripts/calibrate.py"},
+            rationale={"all": "provisional values; run scripts/calibrate.py"},
         )
 
     def confidence(self, f: ConfidenceFeatures) -> float:

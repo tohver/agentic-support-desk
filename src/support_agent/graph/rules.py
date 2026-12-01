@@ -58,7 +58,7 @@ def decide_route(
     limits: RoutingLimits,
     classification_error: str | None = None,
 ) -> RouteDecision:
-    """Rules 1-10 (02 §3), checked in order. Re-routing (rule 11) is `decide_reroute`."""
+    """Rules 1-10, checked in order. Re-routing (rule 11) is `decide_reroute`."""
     c = classification
     if c is not None and customer.blocked and c.issue_type in BLOCKED_SENSITIVE:
         return RouteDecision(
@@ -66,7 +66,7 @@ def decide_route(
             f"blocked account and a {c.issue_type} issue: needs a human review",
             "blocked_sensitive",
         )
-    # I-10: a blocked account gets no self-service account action, whatever the issue type
+    # a blocked account gets no self-service account action, whatever the issue type
     # (an app problem that needs the account went to the account agent before).
     if c is not None and customer.blocked and c.requires_account_action:
         return RouteDecision(

@@ -118,7 +118,7 @@ def main(wrong_cost: float, evidence_keep: float, l2: float) -> int:
         f"answer threshold {answer_t}: {best.wrong_sent} wrong answers sent, "
         f"{best.correct_escalated} correct ones escalated (cost {best.cost:g} at {wrong_cost:g}:1)"
     )
-    # the first rule (ADR-004 v1), kept for comparison
+    # the first rule (ADR-004, first version), kept for comparison
     bad = [p for p, label in passed if label == 0]
     good = [p for p, label in passed if label == 1]
     block95 = round(threshold_blocking(bad, 0.95), 4)

@@ -1,7 +1,7 @@
 """Groundedness check: which sentences of an answer are supported by the cited sources.
 
 Code splits the answer into sentences and computes the share; a small model only judges each
-numbered sentence. The share is one feature of the calibrated confidence model (03 §6).
+numbered sentence. The share is one feature of the calibrated confidence model.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field
 
-# M6 prompt: passed 5 of the 6 judged-wrong answers (reports/grounding_2026-11-30.md).
+# First prompt: passed 5 of the 6 judged-wrong answers (reports/grounding_2026-11-30.md).
 LENIENT_SYSTEM = """You check a customer-support answer against its sources. For EVERY numbered
 sentence, decide whether it is supported:
 - supported = every fact in it (numbers, prices, fees, deadlines, conditions, places, steps) is
@@ -25,8 +25,8 @@ sentence, decide whether it is supported:
 - a fact that is plausible but not in the sources is NOT supported.
 The answer may be in another language than the sources; judge the meaning."""
 
-# Production prompt since M10 (I-12): the recorded wrong answers were inferences the sources do not
-# make, not invented numbers. Flags 5 of 6 wrong answers (AUC 0.80 vs 0.56 for the M6 prompt).
+# Production prompt: the recorded wrong answers were inferences the sources do not
+# make, not invented numbers. Flags 5 of 6 wrong answers (AUC 0.80 vs 0.56 for the first prompt).
 SYSTEM = """You are a strict fact-checker for a customer-support answer. For EVERY numbered
 sentence decide whether a reader could verify it from the sources ALONE.
 NOT supported:

@@ -89,7 +89,7 @@ ROWS: dict[str, dict[str, Any]] = {
         "cfg": RetrievalConfig(),
         "reranker": "BAAI/bge-reranker-base",
     },
-    # I-5: the pruned full-text query (default) against the plain OR query of every lexeme
+    # The pruned full-text query (default) against the plain OR query of every lexeme
     "sparse_full": {
         "label": "   (sparse only, every query lexeme)",
         "cfg": RetrievalConfig(use_dense=False, use_rerank=False, sparse_max_df=None),
@@ -197,7 +197,7 @@ def gate_stats(
     """How many queries reach the evidence gate (top re-rank score >= threshold).
 
     Recall says whether the article is among the candidates; the gate decides whether an answer
-    is attempted at all. A vocabulary gap shows up here first (I-17).
+    is attempted at all. A vocabulary gap shows up here first.
     """
     answerable = [it for it in items if it["relevant_docs"]]
     unanswerable = [it for it in items if not it["relevant_docs"]]
@@ -388,7 +388,7 @@ def render_retrieval(res: dict[str, Any], previous: dict[str, Any] | None) -> st
             lines.append(
                 f"- `{row}`: median top rerank score on answerable queries "
                 f"{entry['top_score_answerable_p50']:.3f}; on unanswerable queries "
-                f"{entry['top_score_unanswerable']} (input for the evidence gate in M6)."
+                f"{entry['top_score_unanswerable']} (input for the evidence gate)."
             )
     gated = {row: e["gate"] for row, e in res["rows"].items() if "gate" in e}
     if gated:
