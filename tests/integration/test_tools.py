@@ -146,10 +146,11 @@ async def test_plan_tier_required(svc: ServicesFactory, sf: SF) -> None:
 
 
 async def test_booking_horizon(svc: ServicesFactory, sf: SF) -> None:
-    far = await find_item(
-        sf, max_tier=1, after=timedelta(days=14, minutes=1), before=timedelta(days=30)
-    )
-    r = await svc(ANNA).book_class(far.id, idempotency_key="h1")
+    # The clock is set from the class: the seed ends 14 days ahead, so in the evening no class
+    # lies beyond the horizon in real time.
+    item = await find_item(sf, max_tier=1, exclude_customer=ANNA)
+    early = at(item.starts_at - timedelta(days=14, minutes=1))
+    r = await svc(ANNA, now=early).book_class(item.id, idempotency_key="h1")
     assert r.error == ErrorCode.NOT_ALLOWED
     assert "14 days" in r.message
 
