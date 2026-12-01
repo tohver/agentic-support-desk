@@ -4,8 +4,8 @@
 
 | Variant | wrong flagged | correct flagged (false alarms) | AUC |
 |---|---|---|---|
-| small, M6 prompt | 1 / 6 | 5 / 104 | 0.56 |
-| small, strict prompt (production since M10) | 5 / 6 | 26 / 104 | 0.80 |
+| small, first prompt | 1 / 6 | 5 / 104 | 0.56 |
+| small, strict prompt (production) | 5 / 6 | 26 / 104 | 0.80 |
 | large, strict prompt | 4 / 6 | 14 / 104 | 0.79 |
 
 Caveat: the strict prompt was written after reading these six wrong answers; the evidence is the

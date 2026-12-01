@@ -3,7 +3,7 @@
   "n": 110,
   "wrong": 6,
   "variants": {
-    "small, M6 prompt": {
+    "small, first prompt": {
       "auc": 0.5584935897435898,
       "wrong_flagged": 1,
       "correct_flagged": 5,
@@ -16,7 +16,7 @@
         "a166": 1.0
       }
     },
-    "small, strict prompt (production since M10)": {
+    "small, strict prompt (production)": {
       "auc": 0.7996794871794872,
       "wrong_flagged": 5,
       "correct_flagged": 26,

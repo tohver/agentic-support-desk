@@ -24,8 +24,8 @@ Search latency excludes the query embedding call (computed once, ~28 tokens per 
 | dense_rerank | 1.00 | 0.96 | 0.99 | 1.00 | 1.00 | 1.00 | 0.80 |
 | hybrid_rerank | 1.00 | 0.96 | 0.99 | 1.00 | 1.00 | 1.00 | 0.76 |
 
-- `dense_rerank`: median top rerank score on answerable queries 0.846; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0051, 0.0138, 0.0188, 0.0454, 0.1043, 0.1796, 0.3066, 0.3114, 0.4441, 0.4497, 0.5084, 0.6197, 0.6224, 0.6251, 0.638, 0.6547, 0.7204, 0.7542, 0.7674, 0.7876, 0.8583, 0.8673, 0.9372, 0.9381, 0.959, 0.9847] (input for the evidence gate in M6).
-- `hybrid_rerank`: median top rerank score on answerable queries 0.836; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0051, 0.0138, 0.0188, 0.0454, 0.1043, 0.1796, 0.3066, 0.3114, 0.4441, 0.4497, 0.5084, 0.6197, 0.6224, 0.6251, 0.638, 0.6547, 0.7204, 0.7542, 0.7674, 0.7876, 0.8583, 0.8673, 0.9372, 0.9381, 0.959, 0.9847] (input for the evidence gate in M6).
+- `dense_rerank`: median top rerank score on answerable queries 0.846; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0051, 0.0138, 0.0188, 0.0454, 0.1043, 0.1796, 0.3066, 0.3114, 0.4441, 0.4497, 0.5084, 0.6197, 0.6224, 0.6251, 0.638, 0.6547, 0.7204, 0.7542, 0.7674, 0.7876, 0.8583, 0.8673, 0.9372, 0.9381, 0.959, 0.9847] (input for the evidence gate).
+- `hybrid_rerank`: median top rerank score on answerable queries 0.836; on unanswerable queries [0.0, 0.0, 0.0001, 0.0001, 0.0001, 0.0051, 0.0138, 0.0188, 0.0454, 0.1043, 0.1796, 0.3066, 0.3114, 0.4441, 0.4497, 0.5084, 0.6197, 0.6224, 0.6251, 0.638, 0.6547, 0.7204, 0.7542, 0.7674, 0.7876, 0.8583, 0.8673, 0.9372, 0.9381, 0.959, 0.9847] (input for the evidence gate).
 
 ### Evidence gate (top re-rank score >= 0.6754)
 
