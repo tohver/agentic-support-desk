@@ -53,7 +53,7 @@ def test_cost_prices_each_token_kind() -> None:
     u = Usage.from_metadata(ANTHROPIC_USAGE)
     expected = (100 * 0.10 + 1500 * 0.01 + 400 * 0.125 + 100 * 0.50) / 1e6
     assert PRICING.cost("anthropic:claude-haiku-5-5", u) == pytest.approx(expected)
-    assert PRICING.cost("gateway:gpt-5.5", u) is None  # unknown price: n/a, not zero
+    assert PRICING.cost("openai:gpt-9", u) is None  # unknown price: n/a, not zero
 
 
 def test_price_file_loads(tmp_path: Path) -> None:

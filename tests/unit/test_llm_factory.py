@@ -21,8 +21,9 @@ from support_agent.rag.embeddings import HashingEmbeddings
 
 def make(**kw: object) -> Settings:
     base: dict[str, object] = {
-        "gateway_api_key": None,
         "openai_api_key": None,
+        "openai_base_url": None,
+        "anthropic_base_url": None,
         "anthropic_api_key": None,
         "model_small": None,
         "model_large": None,
@@ -32,13 +33,17 @@ def make(**kw: object) -> Settings:
     return Settings(_env_file=None, **base)  # type: ignore[call-arg]
 
 
-def test_gateway_profile_uses_proxy_url_and_gateway_key() -> None:
-    s = make(model_profile=ModelProfile.GATEWAY, gateway_api_key="voc-key")
+def test_openai_profile_accepts_a_compatible_endpoint() -> None:
+    s = make(
+        model_profile=ModelProfile.OPENAI,
+        openai_api_key="gw-key",
+        openai_base_url="https://gateway.example/v1",
+    )
     model = chat_model(Tier.LARGE, settings=s)
     assert isinstance(model, ChatOpenAI)
     assert model.openai_api_base == "https://gateway.example/v1"
     assert model.openai_api_key is not None
-    assert model.openai_api_key.get_secret_value() == "voc-key"
+    assert model.openai_api_key.get_secret_value() == "gw-key"
     assert model.model_name == "gpt-5.5"
 
 
@@ -53,20 +58,20 @@ def test_openai_profile_uses_default_url_and_openai_key() -> None:
 
 
 def test_missing_key_raises_clear_error() -> None:
-    s = make(model_profile=ModelProfile.GATEWAY)
-    with pytest.raises(ModelConfigError, match="GATEWAY_API_KEY"):
+    s = make(model_profile=ModelProfile.OPENAI)
+    with pytest.raises(ModelConfigError, match="OPENAI_API_KEY"):
         chat_model(Tier.SMALL, settings=s)
 
 
 def test_qualified_model_name_switches_provider_per_tier() -> None:
     s = make(
-        model_profile=ModelProfile.GATEWAY,
-        gateway_api_key="voc-key",
+        model_profile=ModelProfile.OPENAI,
+        openai_api_key="oa-key",
         anthropic_api_key="ant-key",
         model_large="anthropic:claude-sonnet-5-5",
     )
     assert resolve_model(Tier.LARGE, s).provider == "anthropic"
-    assert resolve_model(Tier.SMALL, s).provider == "gateway"
+    assert resolve_model(Tier.SMALL, s).provider == "openai"
     assert isinstance(chat_model(Tier.LARGE, settings=s), ChatAnthropic)
 
 
@@ -88,7 +93,8 @@ def test_anthropic_profile_uses_base_url_effort_and_no_sampling_params() -> None
     assert small.reasoning_effort == "low"  # "none" is not a Claude level
     assert large.reasoning_effort == "low"
     assert small.temperature is None  # Claude 5.x rejects non-default sampling parameters
-    assert describe(s)["base_url_small"] == "https://proxy.example"
+    assert describe(s, urls=True)["base_url_small"] == "https://proxy.example"
+    assert describe(s)["base_url_small"] == "(custom endpoint)"  # reports do not store URLs
 
 
 def test_older_claude_keeps_temperature() -> None:
@@ -123,7 +129,12 @@ def test_claude_forced_tool_choice_becomes_auto() -> None:
 
 
 def test_reasoning_model_gets_temperature_only_without_reasoning() -> None:
-    s = make(gateway_api_key="k", reasoning_effort_small="none", reasoning_effort_large="low")
+    s = make(
+        model_profile=ModelProfile.OPENAI,
+        openai_api_key="k",
+        reasoning_effort_small="none",
+        reasoning_effort_large="low",
+    )
     small = chat_model(Tier.SMALL, settings=s, temperature=0.0)
     large = chat_model(Tier.LARGE, settings=s, temperature=0.0)
     assert isinstance(small, ChatOpenAI)
@@ -135,10 +146,9 @@ def test_reasoning_model_gets_temperature_only_without_reasoning() -> None:
 
 def test_responses_api_is_switchable() -> None:
     # tool calling + reasoning on gpt-5.x needs the Responses API (rejected on chat completions)
-    on = chat_model(Tier.LARGE, settings=make(gateway_api_key="k"))
-    off = chat_model(
-        Tier.LARGE, settings=make(gateway_api_key="k", openai_use_responses_api=False)
-    )
+    openai = {"model_profile": ModelProfile.OPENAI, "openai_api_key": "k"}
+    on = chat_model(Tier.LARGE, settings=make(**openai))
+    off = chat_model(Tier.LARGE, settings=make(**openai, openai_use_responses_api=False))
     assert isinstance(on, ChatOpenAI)
     assert isinstance(off, ChatOpenAI)
     assert on.use_responses_api is True
@@ -146,22 +156,16 @@ def test_responses_api_is_switchable() -> None:
 
 
 def test_tracing_metadata_records_profile_and_model() -> None:
-    s = make(gateway_api_key="k")
+    s = make(model_profile=ModelProfile.OPENAI, openai_api_key="k")
     model = chat_model(Tier.SMALL, settings=s)
     assert model.metadata is not None
-    assert model.metadata["model_profile"] == "gateway"
-    assert model.metadata["model"] == "gateway:gpt-5.4-mini"
+    assert model.metadata["model_profile"] == "openai"
+    assert model.metadata["model"] == "openai:gpt-5.4-mini"
 
 
-@pytest.mark.parametrize(
-    ("profile", "key_field", "url"),
-    [
-        (ModelProfile.GATEWAY, "gateway_api_key", "https://gateway.example/v1"),
-        (ModelProfile.OPENAI, "openai_api_key", None),
-    ],
-)
-def test_embeddings_follow_profile(profile: ModelProfile, key_field: str, url: str | None) -> None:
-    s = make(model_profile=profile, **{key_field: "k"})
+@pytest.mark.parametrize("url", ["https://gateway.example/v1", None])
+def test_embeddings_follow_profile(url: str | None) -> None:
+    s = make(model_profile=ModelProfile.OPENAI, openai_api_key="k", openai_base_url=url)
     emb = embeddings(s)
     assert isinstance(emb, OpenAIEmbeddings)
     assert emb.dimensions == 512
@@ -184,5 +188,5 @@ def test_fake_embeddings_are_deterministic_and_normalised() -> None:
 
 
 def test_describe_never_contains_keys() -> None:
-    s = make(gateway_api_key="super-secret-key")
+    s = make(model_profile=ModelProfile.OPENAI, openai_api_key="super-secret-key")
     assert "super-secret-key" not in repr(describe(s))

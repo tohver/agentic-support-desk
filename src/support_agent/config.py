@@ -20,16 +20,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 class ModelProfile(StrEnum):
     """How chat models (and by default embeddings) are reached."""
 
-    GATEWAY = "gateway"  # OpenAI models through the OpenAI-compatible proxy
-    OPENAI = "openai"  # direct OpenAI API
-    ANTHROPIC = "anthropic"  # direct Anthropic API for chat; embeddings from EMBEDDING_PROFILE
+    OPENAI = "openai"  # OpenAI API, or any OpenAI-compatible endpoint via OPENAI_BASE_URL
+    ANTHROPIC = "anthropic"  # Anthropic API for chat (ANTHROPIC_BASE_URL optional)
 
 
 class EmbeddingProfile(StrEnum):
     """Where embeddings come from. `auto` = the chat profile if it is OpenAI-compatible."""
 
     AUTO = "auto"
-    GATEWAY = "gateway"
     OPENAI = "openai"
     LOCAL = "local"  # sentence-transformers model, zero API cost
     FAKE = "fake"  # deterministic hashing embeddings (tests, offline demos)
@@ -48,9 +46,7 @@ class Tier(StrEnum):
 
 
 # Default model names per profile; each can be overridden with MODEL_SMALL / MODEL_LARGE.
-# Verified against the Gateway proxy on 2026-11-27 (series 6 not enabled, series 5 available).
 PROFILE_DEFAULT_MODELS: dict[ModelProfile, dict[Tier, str]] = {
-    ModelProfile.GATEWAY: {Tier.SMALL: "gpt-5.4-mini", Tier.LARGE: "gpt-5.5"},
     ModelProfile.OPENAI: {Tier.SMALL: "gpt-5.4-mini", Tier.LARGE: "gpt-5.5"},
     ModelProfile.ANTHROPIC: {Tier.SMALL: "claude-haiku-5-5", Tier.LARGE: "claude-sonnet-5-5"},
 }
@@ -65,13 +61,12 @@ class Settings(BaseSettings):
     )
 
     # --- model connection profile -------------------------------------------------------
-    model_profile: ModelProfile = ModelProfile.GATEWAY
-    gateway_api_key: SecretStr | None = None
-    gateway_base_url: str = "https://gateway.example/v1"
+    # The committed calibration was fitted on the Anthropic profile (see config/calibration.json).
+    model_profile: ModelProfile = ModelProfile.ANTHROPIC
     openai_api_key: SecretStr | None = None
-    openai_base_url: str | None = None
+    openai_base_url: str | None = None  # None = api.openai.com
     anthropic_api_key: SecretStr | None = None
-    anthropic_base_url: str | None = None  # e.g. a gateway; None = api.anthropic.com
+    anthropic_base_url: str | None = None  # None = api.anthropic.com
 
     # A model name may be plain ("gpt-5.5", uses the active profile) or "provider:model"
     # (e.g. "anthropic:claude-sonnet-5-5"), which selects that provider for this tier only.
@@ -112,7 +107,7 @@ class Settings(BaseSettings):
     # Retrieval runs in the knowledge base's language; other languages are translated first.
     kb_language: str = "en"
 
-    # --- long-term memory (M7) ----------------------------------------------------------------
+    # --- long-term memory ---------------------------------------------------------------------
     memory_enabled: bool = True
     memory_recall_limit: int = 3  # ticket summaries per turn (all preferences are recalled)
     memory_summary_ttl_days: int = 365  # retention, counted from the last write
@@ -134,7 +129,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_format: Literal["json", "text"] = "json"
 
-    # --- performance (M9) -----------------------------------------------------------------
+    # --- performance ----------------------------------------------------------------------
     # Provider prompt caching (Claude: a cache breakpoint after the static system prompt, and a
     # moving one in the account agent's tool loop). OpenAI caches long prefixes automatically.
     prompt_cache: bool = True
