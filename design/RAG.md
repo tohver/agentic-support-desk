@@ -76,7 +76,7 @@ A customer who wrote "can I bring a friend to train?" was escalated although the
 article answers it (conversation c02): the re-ranker scored the pair 0.00. To measure the problem,
 the set got one **vocabulary-gap** query per article (the need described without the article's
 terms) and 24 **near-miss** questions on an article's topic that it does not answer (written by
-the large model, labelled by the same judge, not yet reviewed; [report before](../reports/eval_2026-11-30_i17_before.md)).
+the large model, labelled by the same judge, not yet reviewed; [report before](../reports/eval_2026-11-30_wording-baseline.md)).
 A new column counts the queries whose top re-rank score passes the evidence gate, because a query
 below it is escalated without an answer attempt, whatever its recall.
 
@@ -86,8 +86,8 @@ below it is escalated without an answer attempt, whatever its recall.
 | + customer questions in the headers | 0.980 | 0.904 | 0.661 | 0.16 | 0.484 |
 | + long messages condensed before search | **0.992** | **0.940** | **0.824** | **0.68** | 0.548 |
 
-Gate at the old threshold (0.6754); [after headers](../reports/eval_2026-11-30_i17_after.md),
-[with condensing](../reports/eval_2026-11-30_i17_rewrite.md).
+Gate at the old threshold (0.6754); [after headers](../reports/eval_2026-11-30_wording-headers.md),
+[with condensing](../reports/eval_2026-11-30_wording-retrieval.md).
 
 * **Customer questions in the headers** (doc2query): the large model writes three questions per
   chunk in everyday words. Recall on vocabulary-gap queries rose 0.76 → 0.94, but the gate still

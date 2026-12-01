@@ -30,7 +30,7 @@
   "classifier_min_confidence": 0.3,
   "fitted_at": "2026-11-30T20:39:12+00:00",
   "fitted_on": {
-    "answers_run": "reports/runs/answers_2026-11-30_i17.jsonl",
+    "answers_run": "reports/runs/answers_2026-11-30_wording.jsonl",
     "routing_run": "reports/runs/routing_2026-11-30.jsonl",
     "split": "calibration",
     "scored_answers": 142,

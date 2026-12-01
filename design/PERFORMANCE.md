@@ -103,7 +103,7 @@ check and calibrated confidence. Token streaming would show the first words at ~
 Messages longer than 12 words are now rewritten into a short search question before the search
 (the fix for customers who describe their need in everyday words, see [RAG](RAG.md)). Same
 benchmark, now 198 messages because the answer set grew
-([report](../reports/performance_2026-11-30_i17.md)); compared on the 53 knowledge messages
+([report](../reports/performance_2026-11-30_wording.md)); compared on the 53 knowledge messages
 present in both runs:
 
 | Knowledge route p50 | before | after |
