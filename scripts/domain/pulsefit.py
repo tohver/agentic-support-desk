@@ -17,6 +17,8 @@ POLICY: dict[str, Any] = {
     # what the company does, for the agents' prompts (multi-tenant: no brand in code)
     "business": "a chain of fitness clubs (memberships with monthly class quotas, class and personal-training bookings, membership freeze, payments and refunds, partner clubs, a mobile app with digital check-in)",
     "currency": CURRENCY,
+    # class times in the seed data and in replies are local times of this zone
+    "timezone": "Europe/Berlin",
     # bookings
     "class_cancel_window_hours": 12,
     "pt_cancel_window_hours": 24,

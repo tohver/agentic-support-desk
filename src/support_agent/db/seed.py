@@ -1,19 +1,23 @@
 """Idempotent loader for data/seed/*.jsonl.
 
-Timestamps in the seed files are relative to the anchor in `_meta.json`; they are shifted so
-that the anchor becomes the (hour-rounded) load time. Rows are upserted by primary key (messages by
-`(ticket_id, channel_message_id)`, documents by `(tenant_id, slug)`), so loading twice never
-duplicates anything.
+Timestamps in the seed files are relative to the anchor in `_meta.json`. They are moved by whole
+days so that the anchor falls on the load date, and their clock time is read as local time of the
+tenant's zone (`policy.timezone`): a class at 07:00 in the files starts at 07:00 local time,
+whenever the data is loaded and whatever the daylight-saving offset. Rows are upserted by primary
+key (messages by `(ticket_id, channel_message_id)`, documents by `(tenant_id, slug)`), so loading
+twice never duplicates anything.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import Integer, Table, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -57,20 +61,39 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
-def time_shift(seed_dir: Path, now: datetime | None = None) -> timedelta:
+@dataclass(frozen=True)
+class TimeShift:
+    """Whole days to add, and the zone whose local clock the seed times are written in."""
+
+    days: int
+    zone: ZoneInfo
+
+    def apply(self, value: datetime) -> datetime:
+        wall = (value + timedelta(days=self.days)).replace(tzinfo=None)
+        return wall.replace(tzinfo=self.zone).astimezone(UTC)
+
+
+def seed_zone(seed_dir: Path) -> ZoneInfo:
+    tenants = read_jsonl(seed_dir / "tenants.jsonl")
+    name = (tenants[0].get("policy") or {}).get("timezone", "UTC") if tenants else "UTC"
+    return ZoneInfo(str(name))
+
+
+def time_shift(seed_dir: Path, now: datetime | None = None) -> TimeShift:
     meta = json.loads((seed_dir / "_meta.json").read_text(encoding="utf-8"))
     anchor = datetime.fromisoformat(meta["anchor"])
-    now = (now or datetime.now(UTC)).replace(minute=0, second=0, microsecond=0)
-    return now - anchor
+    zone = seed_zone(seed_dir)
+    today = (now or datetime.now(UTC)).astimezone(zone).date()
+    return TimeShift((today - anchor.date()).days, zone)
 
 
-def _convert(row: dict[str, Any], shift: timedelta, columns: set[str]) -> dict[str, Any]:
+def _convert(row: dict[str, Any], shift: TimeShift, columns: set[str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key, value in row.items():
         if key not in columns:
             continue
         if key in DATE_FIELDS and isinstance(value, str):
-            value = datetime.fromisoformat(value) + shift
+            value = shift.apply(datetime.fromisoformat(value))
         elif key in DECIMAL_FIELDS and value is not None:
             value = Decimal(str(value))
         out[key] = value

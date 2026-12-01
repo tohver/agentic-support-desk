@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select, text
@@ -64,6 +65,13 @@ async def test_timestamps_are_shifted_to_now(engine: AsyncEngine) -> None:
         )
     assert upcoming is not None
     assert upcoming > 10
+
+
+async def test_classes_start_at_their_local_clock_time(engine: AsyncEngine) -> None:
+    berlin = ZoneInfo("Europe/Berlin")
+    async with engine.connect() as conn:
+        starts = (await conn.execute(select(m.BookableItem.starts_at))).scalars().all()
+    assert {s.astimezone(berlin).hour for s in starts} <= {7, 12, 16, 18, 19}
 
 
 async def test_message_ingestion_is_idempotent(engine: AsyncEngine) -> None:
