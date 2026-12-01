@@ -8,9 +8,9 @@ Configuration: {"model_profile": "anthropic", "model_small": "anthropic:claude-h
 
 | Route | n | latency p50 / p95 | first progress event p50 / p95 | model calls / msg | cost per ticket mean (p50 / p95) | of which reply | outcomes |
 |---|---|---|---|---|---|---|---|
-| account | 32 | 6.75 / 9.26 s | 0.41 / 0.76 s | 4.06 | $0.0191 ($0.0191 / $0.0246) | $0.0190 | {'needs_info': 18, 'resolved': 18} |
-| escalation | 28 | 5.27 / 9.95 s | 0.46 / 0.78 s | 4.07 | $0.0053 ($0.0030 / $0.0225) | $0.0051 | {'escalated': 30} |
-| knowledge | 57 | 6.66 / 9.69 s | 0.41 / 0.72 s | 4.89 | $0.0068 ($0.0068 / $0.0085) | $0.0065 | {'resolved': 92} |
+| account | 32 | 6.75 / 9.26 s | 0.41 / 0.76 s | 4.06 | $0.0191 ($0.0191 / $0.0246) | $0.0190 | {'needs_info': 17, 'resolved': 15} |
+| escalation | 28 | 5.27 / 9.95 s | 0.46 / 0.78 s | 4.07 | $0.0053 ($0.0030 / $0.0225) | $0.0051 | {'escalated': 28} |
+| knowledge | 57 | 6.66 / 9.69 s | 0.41 / 0.72 s | 4.89 | $0.0068 ($0.0068 / $0.0085) | $0.0065 | {'resolved': 57} |
 | none | 2 | 7.02 / 7.45 s | 0.45 / 0.47 s | 3.0 | $0.0180 ($0.0180 / $0.0184) | $0.0180 | {'awaiting_confirmation': 2} |
 | smalltalk | 4 | 0.52 / 0.53 s | – | 1.75 | $0.0002 ($0.0002 / $0.0002) | $0.0000 | {'resolved': 4} |
 

@@ -45,8 +45,8 @@
           "mean": 0.018952
         },
         "outcomes": {
-          "needs_info": 18,
-          "resolved": 18
+          "needs_info": 17,
+          "resolved": 15
         }
       },
       "escalation": {
@@ -76,7 +76,7 @@
           "mean": 0.00511
         },
         "outcomes": {
-          "escalated": 30
+          "escalated": 28
         }
       },
       "knowledge": {
@@ -106,7 +106,7 @@
           "mean": 0.006502
         },
         "outcomes": {
-          "resolved": 92
+          "resolved": 57
         }
       },
       "none": {

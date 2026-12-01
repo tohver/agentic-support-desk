@@ -278,7 +278,8 @@ def summarise(records: list[Record], caches: dict[str, Any]) -> dict[str, Any]:
             "cost_reply_usd": cost_stats(
                 [rc for r in first_pass if (rc := reply_cost(r)) is not None]
             ),
-            "outcomes": dict(sorted(_count(r.outcome for r in rs).items())),
+            # same messages as n and the latencies (the repeat pass is reported separately)
+            "outcomes": dict(sorted(_count(r.outcome for r in first_pass).items())),
         }
     repeat = [r for r in messages if r.set == "answers_repeat"]
     first = [r for r in messages if r.set == "answers_first"]
