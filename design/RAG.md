@@ -67,7 +67,7 @@ runs (Recall@5 0.996–1.000, MRR 0.960–0.961) because the follow-up rewrite i
 * **Re-ranking** fixes the order: Recall@1 0.826 → 0.929. It is also the most expensive stage
   (~400 ms on CPU).
 * **bge-reranker-base** is not better than MiniLM-L6 on this set (MRR 0.945 vs 0.956) and is 6×
-  slower on CPU, so MiniLM-L6 is the default (decision D4).
+  slower on CPU, so MiniLM-L6 is the default.
 * **Query rewrite** adds +0.004 MRR, within run-to-run noise.
 
 ## Everyday wording (2026-11-30)

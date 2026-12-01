@@ -45,5 +45,5 @@ models run through an intermediary endpoint (Claude Haiku 5.5 / Sonnet 5.5) with
 * The answer cache, rate limiter and per-ticket lock are in-process: several API workers need a
   shared store.
 * Alternatives not taken: OpenTelemetry directly (Langfuse already speaks it and adds the LLM
-  views); LangSmith (hosted, decision D5 chose self-hosting); a speculative answer in parallel
+  views); LangSmith (hosted; self-hosting was preferred); a speculative answer in parallel
   with the classifier (~1.7 s faster, but a Sonnet call wasted on ~45 % of messages).

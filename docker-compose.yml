@@ -77,7 +77,7 @@ services:
       api:
         condition: service_healthy
 
-  # --- Tracing (decision D5): self-hosted Langfuse v4, only with `--profile tracing` ------------
+  # --- Tracing: self-hosted Langfuse v4, only with `--profile tracing` ---------------------------
   # Trimmed from the official langfuse/langfuse docker-compose.yml (no AI gateway). Python SDK v5
   # needs server >= 4.59. Local demo only: the defaults below are NOT production secrets;
   # override them in .env. The project and its API keys are created on the first start

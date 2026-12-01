@@ -51,4 +51,4 @@ actions, the escalation team and the customer-facing time frame.
 
 * Changing a tier's model invalidates the calibration. `config/calibration.json` records the
   models it was fitted with, and the graph logs a warning at start-up if they differ.
-* Per-call latency and cost per tier are reported in the evaluation and observability milestones.
+* Per-call latency and cost per tier are reported in the evaluation and performance reports.
