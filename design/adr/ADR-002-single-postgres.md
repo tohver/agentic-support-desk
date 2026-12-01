@@ -6,7 +6,7 @@
 
 The system stores business data (customers, bookings, payments), tickets and an audit log, knowledge
 base vectors and full-text indexes, LangGraph checkpoints (durable conversations) and long-term
-memories. v1 used two SQLite files, an embeddings JSON cache and an in-memory checkpointer, and lost
+memories. The first prototype used two SQLite files, an embeddings JSON cache and an in-memory checkpointer, and lost
 sessions on restart.
 
 ## Options
@@ -14,7 +14,7 @@ sessions on restart.
 1. **One PostgreSQL** with pgvector: relational data, HNSW vector index, full-text search (tsvector +
    GIN), LangGraph `PostgresSaver` and `PostgresStore`.
 2. PostgreSQL for data + a dedicated vector database (Qdrant, Weaviate, Pinecone) + Redis for state.
-3. SQLite + FAISS files (v1 style).
+3. SQLite + FAISS files (the first prototype's approach).
 
 ## Decision
 

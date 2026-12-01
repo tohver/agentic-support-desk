@@ -1,4 +1,4 @@
-# API, security and demo UI (M8)
+# API, security and demo UI
 
 FastAPI service in `src/support_agent/api/`; interactive docs at `http://localhost:8000/docs`.
 
@@ -34,7 +34,7 @@ comes from LangGraph's per-node updates; only a fixed list of node names and lab
 node data. The answer text itself is not streamed token by token: the knowledge answer is a
 structured output whose decision (send, escalate) is made after the whole answer and its
 groundedness check exist. Streaming the text before that decision would show customers answers
-that are then withdrawn. Measured in M9: the first progress event arrives after ~0.4 s (p50);
+that are then withdrawn. Measured: the first progress event arrives after ~0.4 s (p50);
 token streaming would show the first words at ~4.5 s instead of 6.6 s
 ([design/PERFORMANCE.md](PERFORMANCE.md)).
 
@@ -47,8 +47,8 @@ the turn and is the Langfuse trace id when tracing is on.
 |---|---|---|
 | Spoofed identity | Customer and tenant only from a signed JWT (issuer, audience, expiry required); request bodies reject unknown fields | missing / malformed / wrong secret / expired / wrong audience → 401; `customer_id` in a body → 422 |
 | Reading or acting on another customer's ticket | Every ticket call checks tenant and customer; others get 404, the same as an unknown id | GET, message, confirm, list with another customer's token |
-| Confirming someone else's or a stale action (I-9) | Owner check; the answer must match the pending `tool_call_id`; a confirmation older than `CONFIRMATION_TTL_MINUTES` (15) is declined and 410 is returned | wrong action → 409; expired → 410 and the booking is unchanged |
-| Skipping the confirmation | The graph interrupts before every destructive tool, whatever the text says (M5) | injected "already confirmed" text → confirmation still requested |
+| Confirming someone else's or a stale action | Owner check; the answer must match the pending `tool_call_id`; a confirmation older than `CONFIRMATION_TTL_MINUTES` (15) is declined and 410 is returned | wrong action → 409; expired → 410 and the booking is unchanged |
+| Skipping the confirmation | The graph interrupts before every destructive tool, whatever the text says | injected "already confirmed" text → confirmation still requested |
 | Abuse, cost | Rate limit per customer (`RATE_LIMIT_PER_MINUTE`, 429 + `Retry-After`); message size limit (`MAX_MESSAGE_CHARS`) | 429 for one customer, not for another; empty / too long → 422 |
 | Duplicates and races | A retry with the same `message_id` returns the stored result without running the graph again; one message per ticket at a time (409 while busy) | retried message → one classifier call; busy ticket → 409 |
 | Personal data in logs | Inputs masked by `preprocess`; every log record passes `RedactingFilter` (e-mail, phone, IBAN, card) | message with e-mail and phone → not in the captured log |

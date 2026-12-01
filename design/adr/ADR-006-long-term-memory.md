@@ -4,7 +4,7 @@ Status: accepted (2026-11-29)
 
 ## Context
 
-v1 wrote one memory per resolved turn, compared preferences as exact text, kept everything
+The first prototype wrote one memory per resolved turn, compared preferences as exact text, kept everything
 forever and stored personal data in memories. A returning customer's context grew with noise, two
 conflicting preferences could both be "remembered", and nothing could be forgotten.
 
@@ -44,7 +44,7 @@ preferences in a form code can act on, and a clear lifetime.
 ## Alternatives considered
 
 * **Memory as a tool the agent writes to.** Flexible, but the model would decide what and when to
-  remember, which is what produced v1's noise. Consolidation at ticket close is predictable and
+  remember, which is what produced the first prototype's noise. Consolidation at ticket close is predictable and
   testable.
 * **Embedding-only dedup.** Measured on 48 labelled pairs: the best embedding threshold reached
   F1 0.889 with precision 0.80 on the test pairs: it merged "yoga at Kreuzberg" with "yoga at

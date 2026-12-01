@@ -1,7 +1,7 @@
 {
   "currency": "USD",
   "unit": "per 1M tokens",
-  "source": "Anthropic list prices (Claude API models overview and prompt-caching docs), checked 2026-11-30. Cache reads 0.1x input (Sonnet 5.5: $0.10), 5-minute cache writes 1.25x, 1-hour writes 2x. The Gateway proxy may bill differently. OpenAI models are not listed: no verified price, their cost is reported as n/a (tokens are still counted).",
+  "source": "Anthropic list prices (Claude API models overview and prompt-caching docs), checked 2026-11-30. Cache reads 0.1x input (Sonnet 5.5: $0.10), 5-minute cache writes 1.25x, 1-hour writes 2x. An intermediary endpoint may bill differently. OpenAI models are not listed: no verified price, their cost is reported as n/a (tokens are still counted).",
   "models": {
     "claude-haiku-5-5": {
       "input": 0.10,

@@ -37,9 +37,10 @@ What the numbers do not say: the evaluation sets were written with LLM help and 
 reviewed by a person, so routing 1.000 is a ceiling on cases we thought of. Escalation precision
 counts every escalated answerable or hard question as a false alarm (0.94 on plain answerable vs
 unanswerable questions). The latency target is missed because a knowledge answer needs three model
-calls in a row, each ≥ 1.5 s through the gateway, and long messages wait 2.2 s more for a
-rewrite before the search; the analysis and the plan to win that back are in
-[design/PERFORMANCE.md](design/PERFORMANCE.md).
+calls in a row, each ≥ 1.5 s, and long messages wait 2.2 s more for a rewrite before the search;
+the analysis and the plan to win that back are in [design/PERFORMANCE.md](design/PERFORMANCE.md).
+Models were called through an intermediary endpoint, not the providers' APIs directly; direct
+latency may differ.
 
 ## Architecture
 
@@ -88,7 +89,7 @@ checkpoints (threads survive restarts) and the long-term memory store
   embedding pre-filter plus a small-model check, PII masked, retention limits
   ([ADR-006](design/adr/ADR-006-long-term-memory.md)).
 * **Model tiering and profiles.** Small model for classification and checks, large for answers and
-  tools; one setting switches between OpenAI (direct or the gateway) and Anthropic
+  tools; one setting switches between OpenAI and Anthropic, each also behind a gateway
   ([ADR-007](design/adr/ADR-007-model-tiering.md)).
 * **Measured performance levers.** Prompt caching (-41 % cost), the search started in parallel
   with the classifier (-0.9 s), a semantic cache for repeated questions (2.3 s, ~$0.0003), a
@@ -111,7 +112,7 @@ turn, cache hit rates.
 With Docker (database, setup, API on :8000, demo UI on :8501):
 
 ```bash
-cp .env.example .env          # set MODEL_PROFILE and its key (gateway | openai | anthropic)
+cp .env.example .env          # set MODEL_PROFILE and its key (anthropic | openai)
 docker compose up --build
 docker compose --profile tracing up -d    # optional: Langfuse on :3000
 ```
@@ -168,9 +169,8 @@ All clients are built in `src/support_agent/llm.py`; one variable selects the pr
 
 | `MODEL_PROFILE` | Endpoint | Key |
 |---|---|---|
-| `gateway` (default) | `https://gateway.example/v1` (OpenAI-compatible gateway) | `GATEWAY_API_KEY` |
-| `openai` | OpenAI API (optional `OPENAI_BASE_URL`) | `OPENAI_API_KEY` |
-| `anthropic` | Anthropic API (optional `ANTHROPIC_BASE_URL`); embeddings via an OpenAI key or a local model | `ANTHROPIC_API_KEY` |
+| `anthropic` (default) | Anthropic API (optional `ANTHROPIC_BASE_URL`); embeddings via an OpenAI key or a local model | `ANTHROPIC_API_KEY` |
+| `openai` | OpenAI API, or any OpenAI-compatible gateway via `OPENAI_BASE_URL` | `OPENAI_API_KEY` |
 
 Any tier can point at another provider (`MODEL_LARGE=anthropic:claude-sonnet-5-5`). The committed
 calibration and index were built with `anthropic` and local embeddings
