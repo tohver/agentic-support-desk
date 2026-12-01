@@ -6,7 +6,7 @@ name. Model runs carry the `model` label set by the factory (`llm.chat_model`), 
 priced per model and profile. The same numbers feed the Prometheus metrics (API), the latency and
 cost report (`scripts/benchmark_latency.py`) and the structured turn log.
 
-Langfuse (decision D5) is optional: with `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` set, a
+Langfuse is optional: with `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` set, a
 Langfuse handler is added next to the tracer; prompts and outputs pass through the PII mask first.
 """
 
