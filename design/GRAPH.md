@@ -90,7 +90,7 @@ scores, no texts).
 customer: "cancel my HIIT class"
 account → list_bookings → cancel_booking(bkg_00006)
 tools   → interrupt({"type": "confirm_action", "summary":
-           "Cancel HIIT 30 at PulseFit Berlin Mitte on 2026-12-08 02:00 UTC (free of charge)"})
+           "Cancel HIIT 30 at PulseFit Berlin Mitte on Tue 08 Dec 18:00 (free of charge)"})
           ⏸ thread paused in PostgreSQL; outcome = awaiting_confirmation
 client  → Command(resume={"approved": true})        (any later process, after a restart too)
 tools   → runs cancel_booking with idempotency key → account → reply → persist
