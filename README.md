@@ -200,6 +200,12 @@ tests/               unit (174), integration (92), graph (46), API (19)
   shared store. Class times are shown in UTC.
 * The Docker image is 4 GB (CPU PyTorch and two local models).
 
+## Background
+
+The idea comes from the capstone project of Udacity's Agentic AI Engineer with LangChain
+and LangGraph Nanodegree. The domain, data, code and documentation in this repository are
+original.
+
 ## License
 
 MIT
