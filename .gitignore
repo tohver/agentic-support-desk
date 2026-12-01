@@ -6,6 +6,7 @@
 /docs/
 /solution/
 /KICKOFF_PROMPT.md
+/design/BUILD_JOURNAL.md
 # python / tooling
 .venv/
 __pycache__/
