@@ -9,7 +9,7 @@ Usage:
     uv run python scripts/build_eval_retrieval.py            # writes data/eval/retrieval.jsonl
     uv run python scripts/build_eval_retrieval.py --review   # also writes review/eval_retrieval.md
     uv run python scripts/build_eval_retrieval.py --grow-gap # appends vocabulary-gap and
-                                                             # near-miss queries (I-17)
+                                                             # near-miss queries
 
 `--grow-gap` keeps the existing (reviewed) items and appends, per article, one query that
 describes the need in everyday words without the article's terms ("bring a friend" for a guest
@@ -381,6 +381,6 @@ async def main(review: bool, grow: bool) -> int:
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--review", action="store_true")
-    p.add_argument("--grow-gap", action="store_true", help="append vocabulary-gap queries (I-17)")
+    p.add_argument("--grow-gap", action="store_true", help="append vocabulary-gap queries")
     args = p.parse_args()
     sys.exit(run(main(args.review, args.grow_gap)))

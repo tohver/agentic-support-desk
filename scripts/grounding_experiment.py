@@ -1,4 +1,4 @@
-"""Does the groundedness check separate wrong from correct answers? (I-12)
+"""Does the groundedness check separate wrong from correct answers?
 
     uv run python scripts/grounding_experiment.py
 
@@ -6,7 +6,7 @@ Re-checks the recorded answers of the latest answers run (no new answers are gen
 several check variants and reports, per variant: how many judge-wrong answers get a share below 1,
 how many judge-correct answers do (false alarms), and the ROC AUC of the share. Sources are
 rebuilt by re-running the deterministic retrieval with the configuration of the recorded run
-(every full-text lexeme, as before M9). Writes reports/grounding_<date>.md/.json.
+(every full-text lexeme, as before the pruned query). Writes reports/grounding_<date>.md/.json.
 """
 
 from __future__ import annotations
@@ -33,8 +33,8 @@ RUNS = PROJECT_ROOT / "reports" / "runs"
 REPORTS = PROJECT_ROOT / "reports"
 
 VARIANTS: dict[str, tuple[Tier, str]] = {
-    "small, M6 prompt": (Tier.SMALL, grounding.LENIENT_SYSTEM),
-    "small, strict prompt (production since M10)": (Tier.SMALL, grounding.SYSTEM),
+    "small, first prompt": (Tier.SMALL, grounding.LENIENT_SYSTEM),
+    "small, strict prompt (production)": (Tier.SMALL, grounding.SYSTEM),
     "large, strict prompt": (Tier.LARGE, grounding.SYSTEM),
 }
 

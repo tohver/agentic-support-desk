@@ -13,7 +13,7 @@ printed, so the set does not punish correct answers.
 Split: per category, alternating calibration/test (seeded), so both halves cover all topics.
 
 Hard slice (--add-hard): 40 questions of four types (partial, false premise, near miss, cross
-article) appended with new ids; see HARD_TYPES. --grow-hard N (M10, I-13) appends N more per
+article) appended with new ids; see HARD_TYPES. --grow-hard N appends N more per
 type to the calibration split only: the confidence model had just 2-3 wrong answers to learn from.
 
 Everyday wording (--add-everyday N): N answerable questions written the way customers talk,

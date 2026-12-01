@@ -1,6 +1,6 @@
 """Build data/eval/routing.jsonl: tickets + metadata -> expected route, rule, issue types.
 
-Hand-written base tickets cover every routing rule (02 §3), including negative examples (a rule
+Hand-written base tickets cover every routing rule, including negative examples (a rule
 that must NOT fire). Each base ticket gets one LLM paraphrase in another style; the label is
 inherited, and an LLM judge checks that the paraphrase kept everything the label depends on
 (request, language, tone, a human request). A paraphrase that fails twice is dropped. A ticket and

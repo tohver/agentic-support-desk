@@ -74,7 +74,7 @@ class GraphDeps:
     now: Callable[[], datetime] = utcnow
     memory: Memory = field(default_factory=NoMemory)
     calibration: Calibration = field(default_factory=Calibration.provisional)
-    answer_cache: AnswerCache | None = None  # semantic cache of generic KB answers (M9)
+    answer_cache: AnswerCache | None = None  # semantic cache of generic KB answers
 
     @classmethod
     def from_settings(
@@ -116,7 +116,7 @@ def model_identity(settings: Settings, reranker: str) -> dict[str, str]:
 
     large, small = (llm.resolve_model(t, settings) for t in (Tier.LARGE, Tier.SMALL))
     return {
-        "large": large.model,  # the profile (proxy or direct) does not change the model
+        "large": large.model,  # a gateway or direct access does not change the model
         "small": small.model,
         "reranker": reranker,
         "embedding": llm.embedding_identity(settings),

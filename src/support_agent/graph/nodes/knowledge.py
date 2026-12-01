@@ -83,13 +83,13 @@ class KnowledgeDecision:
 def decide_knowledge(
     answer: KnowledgeAnswer, citations_valid: bool, confidence: float, min_confidence: float
 ) -> KnowledgeDecision:
-    """03 §6.5, in order. Pure function, unit-tested."""
+    """The decision steps, in order. Pure function, unit-tested."""
     if answer.policy_requires_human:
         return KnowledgeDecision("escalate", "the policy requires a staff member")
     if answer.needs_account_data:
         return KnowledgeDecision("handoff", "the answer needs the customer's account data")
     if answer.answerable and citations_valid and confidence >= min_confidence:
-        if not answer.fully_answered:  # I-11: send the covered part, a human takes the rest
+        if not answer.fully_answered:  # send the covered part, a human takes the rest
             return KnowledgeDecision(
                 "partial", f"KB answers only part of the question (confidence {confidence:.2f})"
             )

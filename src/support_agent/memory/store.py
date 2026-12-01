@@ -1,6 +1,6 @@
 """Long-term memory per customer in the LangGraph store (PostgresStore with a vector index).
 
-Namespaces (02 §5), optionally under a prefix (evaluation runs):
+Namespaces, optionally under a prefix (evaluation runs):
 
     (tenant, customer, "memories")     one summary per ticket, vector-indexed on "text"
     (tenant, customer, "preferences")  key/value, key = PreferenceKey, newest statement wins

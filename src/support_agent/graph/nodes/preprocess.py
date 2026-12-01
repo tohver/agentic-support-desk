@@ -197,7 +197,7 @@ async def preprocess(state: GraphState) -> dict[str, Any]:
 def build_preprocess(deps: GraphDeps) -> NodeFn:
     """`preprocess` plus loading the tenant profile once, before the parallel steps use it.
 
-    The classifier, knowledge, account and escalation prompts name the company (I-14); reading
+    The classifier, knowledge, account and escalation prompts name the company; reading
     it here keeps the database out of the parallel fan-out.
     """
 

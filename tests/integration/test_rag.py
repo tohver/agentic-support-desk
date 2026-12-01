@@ -218,7 +218,7 @@ async def test_caches(sf: SF, indexed: CountingEmbeddings) -> None:
     assert ret.embedding_cache.hit_rate > 0
 
 
-# ------------------------------------------------------------------------------ M9
+# ------------------------------------------------------------------------------ full-text
 
 
 async def test_ingest_records_lexeme_frequencies(sf: SF, indexed: CountingEmbeddings) -> None:

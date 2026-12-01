@@ -93,7 +93,7 @@ class AnswerRecord:
 
     @property
     def partial(self) -> bool:
-        """The model said the sources cover only part of the question (I-11)."""
+        """The model said the sources cover only part of the question."""
         return bool(self.answer and self.answer.get("fully_answered") is False)
 
     @property

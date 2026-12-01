@@ -49,7 +49,7 @@ class ChunkContext(BaseModel):
 
 # Version of the header recipe: part of the cache key and of the stored chunk hash, so a new
 # recipe re-contextualises and re-embeds every chunk on the next incremental ingest.
-# v2 (I-17): customer questions in everyday words (doc2query), because the re-ranker scored
+# v2: customer questions in everyday words (doc2query), because the re-ranker scored
 # "bring a friend" 0.00 against the guest-pass article.
 CONTEXT_VERSION = 2
 
