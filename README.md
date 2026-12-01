@@ -185,12 +185,9 @@ src/support_agent/   api/ graph/ (state, rules, nodes) rag/ tools/ (services, re
 scripts/             data generation, ingestion, evaluation, calibration, benchmarks
 data/seed, data/eval synthetic data and labelled evaluation sets (committed)
 reports/             evaluation and benchmark reports; reports/runs/ holds the recorded runs
-design/              architecture, RAG, evaluation, performance, API, ADRs, build journal
+design/              architecture, RAG, evaluation, performance, API, ADRs
 tests/               unit (174), integration (92), graph (46), API (19)
 ```
-
-The [build journal](design/BUILD_JOURNAL.md) tells the story milestone by milestone, including
-the mistakes, for readers new to AI agents.
 
 ## Known limitations
 
