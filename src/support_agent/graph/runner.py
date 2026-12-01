@@ -72,7 +72,8 @@ async def current_result(graph: SupportGraph, ticket_id: str) -> TurnResult:
         outcome=outcome,
         reply=None if pending else turn.reply,
         planned_route=turn.planned_route,
-        handled_by=turn.handled_by,
+        # only the account agent pauses for a confirmation; its node has not finished yet
+        handled_by=Route.ACCOUNT if pending else turn.handled_by,
         route_reason=turn.route_reason,
         priority=turn.priority,
         confidence=turn.confidence,
