@@ -11,7 +11,7 @@ customer's account through customer-bound tools with human-in-the-loop confirmat
 to a person with a structured note. It remembers customers across tickets. Every decision is
 measured on labelled data, and every reply can be traced.
 
-![Demo: a knowledge answer with its sources, then a cancellation that waits for confirmation](design/img/ui_confirmation.png)
+![Demo: the customer asks to cancel a class, confirms a summary built by code, and the agent cancels it](design/img/demo_confirmation.gif)
 
 ## Results
 
