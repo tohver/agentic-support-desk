@@ -69,6 +69,49 @@ checkpoints (threads survive restarts) and the long-term memory store
 ([ADR-002](design/adr/ADR-002-single-postgres.md)). The graph in detail:
 [design/GRAPH.md](design/GRAPH.md).
 
+### One ticket, step by step
+
+A customer asks to cancel a class. The change waits for their yes, which may come in a later
+request, from another API process or after a restart, because the paused thread lives in
+PostgreSQL.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant API as FastAPI
+    participant G as LangGraph turn
+    participant LLM as LLM (small / large)
+    participant T as Tool services
+    participant DB as PostgreSQL
+
+    C->>API: POST /tickets/:id/messages "Cancel my HIIT class"
+    API->>API: verify JWT, rate limit, ticket ownership and lock
+    API->>G: run the turn (thread = ticket)
+    G->>G: preprocess: mask PII
+    par in parallel
+        G->>LLM: classify (small model, structured output)
+    and
+        G->>DB: load profile, recent tickets, memories
+    and
+        G->>DB: build the query, start the knowledge search early
+    end
+    G->>G: supervisor rules in code: route = account, reason logged
+    G->>LLM: account agent (large model), tools bound to the customer
+    LLM-->>G: tool call cancel_booking(bkg_…)
+    G->>T: preview the action from account data
+    G->>DB: interrupt(): checkpoint, thread paused
+    API-->>C: SSE progress, then awaiting_confirmation with a summary built by code<br/>"Cancel HIIT 30 at PulseFit Berlin Mitte on Tue 08 Dec 18:00 (free of charge)"
+    C->>API: POST /tickets/:id/confirm approved=true
+    API->>G: resume the paused thread
+    G->>T: cancel_booking with an idempotency key
+    T->>DB: booking change + action_log row, one transaction
+    G->>LLM: account agent writes the reply
+    G->>DB: persist ticket, messages and tags
+    G-)DB: consolidate long-term memory (background)
+    API-->>C: resolved, reply and trace_id
+```
+
 ## Design decisions
 
 * **The LLM describes, code decides.** The classifier returns structured fields; routing,
