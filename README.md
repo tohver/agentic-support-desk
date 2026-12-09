@@ -176,6 +176,20 @@ uv run --group ui streamlit run ui/app.py   # demo UI on :8501
 uv run python scripts/chat.py --customer cus_0002   # or talk to the graph in the terminal
 ```
 
+Without uv: create a Python 3.14 virtual environment, install the project with its dependency
+groups (pip 25.1 or newer), then run the commands above without `uv run` and `--group …`:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate                 # Windows: .venv\Scripts\Activate.ps1
+pip install -e . --group dev --group ui --group eval
+python scripts/seed_db.py                 # was: uv run python scripts/seed_db.py
+```
+
+pip does not read `uv.lock`, so versions are not pinned exactly. On Linux, install the CPU build
+of PyTorch first (`pip install torch --index-url https://download.pytorch.org/whl/cpu`) to avoid
+several GB of CUDA libraries.
+
 Evaluations call real models and cost money (a full run is roughly $3-4 at list prices):
 
 ```bash
