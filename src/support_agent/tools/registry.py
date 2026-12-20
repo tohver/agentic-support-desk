@@ -3,7 +3,7 @@
 The LLM never sees or supplies a customer id: tools are closures over `CustomerServices`, which is
 constructed with the id from the verified identity. Each tool carries metadata:
 
-* `writes`: changes state (gets an idempotency key = ticket id + tool + normalised args),
+* `writes`: changes state (gets an idempotency key = ticket + message + tool + normalised args),
 * `destructive`: needs explicit customer confirmation through `interrupt()` before it runs.
 """
 
@@ -47,12 +47,17 @@ SPECS: dict[str, ToolSpec] = {
 }
 
 
-def idempotency_key(ticket_id: str, tool: str, args: dict[str, Any]) -> str:
+def idempotency_key(ticket_id: str, message_id: str, tool: str, args: dict[str, Any]) -> str:
+    """One effect per customer message: a retried or resumed step replays the stored result.
+
+    A later message is a new request (book, cancel, book the same class again); the business
+    rules refuse it if it would do something twice.
+    """
     normalised = json.dumps(
         {k: str(v).strip().lower() for k, v in sorted(args.items()) if v is not None},
         sort_keys=True,
     )
-    digest = hashlib.sha256(normalised.encode()).hexdigest()[:20]
+    digest = hashlib.sha256(f"{message_id}\n{normalised}".encode()).hexdigest()[:20]
     return f"{ticket_id}:{tool}:{digest}"
 
 
@@ -97,11 +102,13 @@ def _dump(result: ToolResult) -> str:
     return json.dumps(result.compact(), ensure_ascii=False)
 
 
-def build_customer_tools(services: CustomerServices, ticket_id: str) -> list[BaseTool]:
-    """Tools for one ticket/customer. Results are compact JSON strings."""
+def build_customer_tools(
+    services: CustomerServices, ticket_id: str, message_id: str
+) -> list[BaseTool]:
+    """Tools for one customer message. Results are compact JSON strings."""
 
     def key(tool: str, **args: Any) -> str:
-        return idempotency_key(ticket_id, tool, args)
+        return idempotency_key(ticket_id, message_id, tool, args)
 
     async def get_profile() -> str:
         return _dump(await services.get_profile())

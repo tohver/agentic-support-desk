@@ -16,7 +16,6 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command
 from sqlalchemy import select
@@ -32,12 +31,14 @@ from support_agent.graph.nodes.account import ConfirmationRequest
 from support_agent.graph.runner import (
     TurnResult,
     current_result,
+    customer_message,
     pending_confirmation,
     thread_config,
 )
 from support_agent.graph.state import Outcome, TicketInfo
 from support_agent.graph.workflow import SupportGraph
 from support_agent.observability.logging import log_context
+from support_agent.observability.redaction import redact
 from support_agent.observability.tracing import TurnTrace, TurnTracer, langfuse_handler
 
 log = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ class AppServices:
                     tenant_id=who.tenant_id,
                     customer_id=who.customer_id,
                     channel=channel,
-                    subject=subject,
+                    subject=redact(subject) if subject else None,
                     status=m.TicketStatus.OPEN,
                     created_at=self.now(),
                 )
@@ -208,7 +209,7 @@ class AppServices:
                 created_at=row.created_at,
                 subject=row.subject,
             )
-            message = HumanMessage(content=text, id=message_id or f"msg_{uuid.uuid4().hex[:16]}")
+            message = customer_message(text, message_id)
             turn = self._start(ticket_id, who)
             async for event in self._run({"messages": [message], "ticket": ticket}, turn, who):
                 yield event

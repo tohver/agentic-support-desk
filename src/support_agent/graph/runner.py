@@ -20,6 +20,7 @@ from support_agent.graph.state import (
     TurnState,
 )
 from support_agent.graph.workflow import SupportGraph
+from support_agent.observability.redaction import redact
 
 
 class PendingConfirmationError(RuntimeError):
@@ -44,6 +45,11 @@ class TurnResult(BaseModel):
 
 def thread_config(ticket_id: str) -> RunnableConfig:
     return {"configurable": {"thread_id": ticket_id}}
+
+
+def customer_message(text: str, message_id: str | None = None) -> HumanMessage:
+    """The graph input, masked here: LangGraph checkpoints it before the first node runs."""
+    return HumanMessage(content=redact(text), id=message_id or f"msg_{uuid.uuid4().hex[:16]}")
 
 
 async def pending_confirmation(graph: SupportGraph, ticket_id: str) -> ConfirmationRequest | None:
@@ -90,7 +96,7 @@ async def send_message(
     """Run one customer message through the graph (thread = ticket)."""
     if await _pending(graph, ticket.ticket_id) is not None:
         raise PendingConfirmationError("answer the pending confirmation first")
-    message = HumanMessage(content=text, id=message_id or f"msg_{uuid.uuid4().hex[:16]}")
+    message = customer_message(text, message_id)
     await graph.ainvoke({"messages": [message], "ticket": ticket}, thread_config(ticket.ticket_id))
     return await current_result(graph, ticket.ticket_id)
 

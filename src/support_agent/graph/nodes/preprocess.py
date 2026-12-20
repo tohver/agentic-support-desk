@@ -10,7 +10,7 @@ from langchain_core.messages import HumanMessage
 from support_agent.graph.common import company_of, log_decision, text_of
 from support_agent.graph.deps import GraphDeps, NodeFn
 from support_agent.graph.state import GraphState, Outcome, TurnState
-from support_agent.observability.redaction import redact
+from support_agent.observability.redaction import MASKED, redact
 
 _SMALLTALK: dict[str, re.Pattern[str]] = {
     "greeting": re.compile(
@@ -172,7 +172,7 @@ async def preprocess(state: GraphState) -> dict[str, Any]:
     if not isinstance(last, HumanMessage) or last.id is None:
         raise ValueError("each turn must start with a customer message")
     raw = text_of(last)
-    masked = redact(raw)
+    masked = redact(raw)  # `customer_message` masks too; this covers direct graph calls
     previous = state.get("turn")
     turn = TurnState(
         message_id=last.id,
@@ -189,7 +189,7 @@ async def preprocess(state: GraphState) -> dict[str, Any]:
         "turn_started",
         language=turn.language,
         smalltalk=turn.smalltalk,
-        pii_masked=masked != raw,
+        pii_masked=MASKED.search(masked) is not None,
     )
     return update
 

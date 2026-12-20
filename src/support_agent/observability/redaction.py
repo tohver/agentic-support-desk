@@ -15,6 +15,8 @@ CARD = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
 # international (+49 ...) or national (0176 ...) format; ISO dates start with a year, not "0"/"+"
 PHONE = re.compile(r"(?<![\w])(?:\+\d|0\d|\(\d)[\d ()/.-]{6,}\d\b")
 
+MASKED = re.compile(r"\[(?:EMAIL|PHONE|IBAN|CARD)\]")  # what `redact` leaves behind
+
 
 def _luhn_ok(digits: str) -> bool:
     total, alt = 0, False

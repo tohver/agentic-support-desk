@@ -18,13 +18,13 @@ def services() -> CustomerServices:
 
 
 def test_llm_never_sees_a_customer_argument() -> None:
-    for tool in build_customer_tools(services(), "t1"):
+    for tool in build_customer_tools(services(), "t1", "m1"):
         schema: dict[str, Any] = tool.args_schema.model_json_schema()  # type: ignore[union-attr]
         assert not any("customer" in p for p in schema.get("properties", {})), tool.name
 
 
 def test_destructive_flags() -> None:
-    tools = {t.name: t for t in build_customer_tools(services(), "t1")}
+    tools = {t.name: t for t in build_customer_tools(services(), "t1", "m1")}
     assert set(tools) == set(SPECS)
     destructive = {n for n, t in tools.items() if (t.metadata or {}).get("destructive")}
     assert destructive == {"book_class", "cancel_booking", "freeze_membership", "cancel_membership"}
@@ -34,12 +34,13 @@ def test_destructive_flags() -> None:
 
 
 def test_idempotency_key_is_normalised_and_scoped() -> None:
-    a = idempotency_key("t1", "cancel_booking", {"booking_id": " BKG_1 "})
-    b = idempotency_key("t1", "cancel_booking", {"booking_id": "bkg_1"})
-    c = idempotency_key("t2", "cancel_booking", {"booking_id": "bkg_1"})
-    d = idempotency_key("t1", "book_class", {"booking_id": "bkg_1"})
+    a = idempotency_key("t1", "m1", "cancel_booking", {"booking_id": " BKG_1 "})
+    b = idempotency_key("t1", "m1", "cancel_booking", {"booking_id": "bkg_1"})
+    c = idempotency_key("t2", "m1", "cancel_booking", {"booking_id": "bkg_1"})
+    d = idempotency_key("t1", "m1", "book_class", {"booking_id": "bkg_1"})
+    e = idempotency_key("t1", "m2", "cancel_booking", {"booking_id": "bkg_1"})
     assert a == b
-    assert len({a, c, d}) == 3
+    assert len({a, c, d, e}) == 4
 
 
 def test_envelope_compact_projection() -> None:

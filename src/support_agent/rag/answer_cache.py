@@ -23,8 +23,9 @@ from typing import Any
 
 import numpy as np
 
+from support_agent.observability.redaction import MASKED
+
 NAME = "{first_name}"
-_MASKED = re.compile(r"\[(?:EMAIL|PHONE|IBAN|CARD)\]")
 
 
 @dataclass(frozen=True)
@@ -41,7 +42,7 @@ class CachedAnswer:
 
 def cacheable_text(answer: str, first_name: str | None) -> str | None:
     """The answer as a template, or None if it must not be shared with other customers."""
-    if _MASKED.search(answer):
+    if MASKED.search(answer):
         return None
     if first_name and len(first_name) >= 2:
         answer = re.sub(rf"\b{re.escape(first_name)}\b", NAME, answer)

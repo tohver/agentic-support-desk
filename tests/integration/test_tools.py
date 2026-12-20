@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
+import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -24,42 +26,11 @@ from tests.integration.conftest import (
     INES,
     JAN,
     ServicesFactory,
+    find_item,
     upcoming_bookings,
 )
 
 SF = async_sessionmaker[AsyncSession]
-
-
-async def find_item(
-    sf: SF,
-    *,
-    kind: str = "class",
-    max_tier: int | None = None,
-    tier: int | None = None,
-    after: timedelta = timedelta(hours=13),
-    before: timedelta = timedelta(days=13),
-    free: bool = True,
-    exclude_customer: str | None = None,
-) -> m.BookableItem:
-    now = utcnow()
-    stmt = select(m.BookableItem).where(
-        m.BookableItem.kind == kind,
-        m.BookableItem.starts_at > now + after,
-        m.BookableItem.starts_at < now + before,
-    )
-    if max_tier is not None:
-        stmt = stmt.where(m.BookableItem.min_plan_tier <= max_tier)
-    if tier is not None:
-        stmt = stmt.where(m.BookableItem.min_plan_tier == tier)
-    if free:
-        stmt = stmt.where(m.BookableItem.booked_count < m.BookableItem.capacity)
-    if exclude_customer:
-        booked = select(m.Booking.item_id).where(m.Booking.customer_id == exclude_customer)
-        stmt = stmt.where(m.BookableItem.id.not_in(booked))
-    async with sf() as session:
-        item = await session.scalar(stmt.order_by(m.BookableItem.starts_at).limit(1))
-    assert item is not None, "no matching item in seed data"
-    return item
 
 
 async def count(sf: SF, stmt: Any) -> int:
@@ -488,6 +459,71 @@ async def test_cancel_membership_respects_notice(svc: ServicesFactory) -> None:
     assert effective >= utcnow().date() + timedelta(days=30)
     again = await svc(ANNA).cancel_membership(idempotency_key="cm2")
     assert again.error == ErrorCode.CONFLICT
+
+
+# ------------------------------------------------------------------------------ previews
+
+
+async def test_preview_of_a_booking(svc: ServicesFactory, sf: SF) -> None:
+    item = await find_item(sf, max_tier=1, exclude_customer=BEN, after=timedelta(days=1))
+    text = await svc(BEN).preview("book_class", {"item_id": item.id})
+    local = item.starts_at.astimezone(ZoneInfo("Europe/Berlin"))
+    assert text is not None
+    assert text.startswith(f"Book {item.title} at ")
+    assert f"{local:%a %d %b %H:%M}" in text
+    assert text.endswith("(no extra charge)")
+
+
+async def test_preview_names_the_price(svc: ServicesFactory, sf: SF) -> None:
+    item = await find_item(sf, kind="personal_training")
+    text = await svc(ANNA).preview("book_class", {"item_id": item.id})
+    assert item.price
+    assert text is not None
+    assert f"({item.price:.2f} EUR)" in text
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        ("class", "a late-cancellation fee of 5.00 EUR applies"),
+        ("sauna", "free of charge"),
+        ("personal_training", "the session is charged in full"),
+    ],
+)
+async def test_preview_of_a_late_cancellation(
+    svc: ServicesFactory, sf: SF, kind: str, expected: str
+) -> None:
+    item = await find_item(sf, kind=kind, exclude_customer=ANNA, after=timedelta(days=2))
+    booking = await _book(svc, sf, ANNA, item, utcnow())
+    args = {"booking_id": booking}
+    early = await svc(ANNA).preview("cancel_booking", args)
+    late = await svc(ANNA, now=at(item.starts_at - timedelta(hours=1))).preview(
+        "cancel_booking", args
+    )
+    assert early is not None
+    assert late is not None
+    assert "free of charge" in early
+    assert expected in late
+
+
+async def test_preview_matches_what_happens(svc: ServicesFactory) -> None:
+    start = utcnow().date() + timedelta(days=5)
+    text = await svc(BEN).preview("freeze_membership", {"start_date": str(start), "days": 14})
+    done = await svc(BEN).freeze_membership(start, 14, idempotency_key="pv1")
+    assert text is not None
+    assert f"{date.fromisoformat(done.data['freeze_end']):%d %b %Y}" in text
+    assert f"{done.data['freeze_fee_total']} EUR" in text
+    text = await svc(ANNA).preview("cancel_membership", {})
+    done = await svc(ANNA).cancel_membership(idempotency_key="pv2")
+    assert text is not None
+    assert f"{date.fromisoformat(done.data['effective_date']):%d %b %Y}" in text
+
+
+async def test_preview_does_not_show_another_customers_booking(
+    svc: ServicesFactory, sf: SF
+) -> None:
+    booking = (await upcoming_bookings(sf, ANNA))[0]
+    assert await svc(BEN).preview("cancel_booking", {"booking_id": booking}) is None
 
 
 # ------------------------------------------------------------------------------ refunds

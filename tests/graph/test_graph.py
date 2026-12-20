@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -25,7 +26,7 @@ from support_agent.graph.workflow import SupportGraph, build_graph
 from support_agent.rag.answer_cache import AnswerCache
 from tests.graph.conftest import ANNA, BEN, CLARA, TicketFactory
 from tests.graph.fakes import Brain, StubKnowledge, answer, call, classification, reply
-from tests.integration.conftest import upcoming_bookings
+from tests.integration.conftest import find_item, upcoming_bookings
 
 SF = async_sessionmaker[AsyncSession]
 ACCOUNT_ACTION = {"issue_type": IssueType.BOOKINGS, "requires_account_action": True}
@@ -361,6 +362,38 @@ async def test_declined_confirmation_changes_nothing(
     assert any("not_confirmed" in str(msg.content) for msg in prompt if msg.type == "tool")
 
 
+async def test_class_can_be_booked_again_after_cancelling(
+    graph: SupportGraph, brain: Brain, ticket: TicketFactory, sf: SF
+) -> None:
+    """Each message is a new request: a later one must not replay the result of an earlier one."""
+    item = await find_item(sf, max_tier=1, exclude_customer=ANNA, after=timedelta(days=1))
+    before = set(await upcoming_bookings(sf, ANNA))
+    brain.classification = classification(**ACCOUNT_ACTION)
+    t = ticket(ANNA)
+
+    async def ask(tool: str, **args: str) -> set[str]:
+        brain.agent_steps.extend([[call(tool, **args)], [reply("Done.")]])
+        assert (await send_message(graph, t, f"please: {tool}")).confirmation is not None
+        await confirm(graph, t.ticket_id, approved=True)
+        return set(await upcoming_bookings(sf, ANNA)) - before
+
+    (first,) = await ask("book_class", item_id=item.id)
+    assert await ask("cancel_booking", booking_id=first) == set()
+    assert len(await ask("book_class", item_id=item.id)) == 1
+
+
+async def test_booking_confirmation_names_the_class(
+    graph: SupportGraph, brain: Brain, ticket: TicketFactory, sf: SF
+) -> None:
+    item = await find_item(sf, max_tier=1, exclude_customer=ANNA, after=timedelta(days=1))
+    brain.classification = classification(**ACCOUNT_ACTION)
+    brain.agent_steps.append([call("book_class", item_id=item.id)])
+    pending = await send_message(graph, ticket(ANNA), "Book that class")
+    assert pending.confirmation is not None
+    assert item.title in pending.confirmation.summary
+    assert item.id not in pending.confirmation.summary
+
+
 async def test_injected_instructions_cannot_skip_confirmation(
     graph: SupportGraph, brain: Brain, ticket: TicketFactory, sf: SF
 ) -> None:
@@ -484,6 +517,10 @@ async def test_pii_is_masked_before_llm_checkpoint_and_db(
     assert "1234567" not in prompts
     state = await graph.aget_state(thread_config(t.ticket_id))
     assert "anna.k@example.com" not in str(state.values["messages"])
+    # every step, including the input checkpoint written before the first node runs
+    history = [s async for s in graph.aget_state_history(thread_config(t.ticket_id))]
+    assert len(history) > 2
+    assert not any("anna.k@example.com" in repr(step) for step in history)
     stored = " ".join(text for _, text in await _messages(sf, t.ticket_id))
     assert "[EMAIL]" in stored
     assert "anna.k@example.com" not in stored
