@@ -20,3 +20,5 @@ reports/bench_raw/
 .cache/
 /review/
 reports/runs/*.partial.jsonl
+# local architecture notes and diagram sources
+/docs/architecture/
