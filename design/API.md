@@ -51,8 +51,9 @@ the turn and is the Langfuse trace id when tracing is on.
 | Confirming someone else's or a stale action | Owner check; the answer must match the pending `tool_call_id`; a confirmation older than `CONFIRMATION_TTL_MINUTES` (15) is declined and 410 is returned | wrong action → 409; expired → 410 and the booking is unchanged |
 | Skipping the confirmation | The graph interrupts before every destructive tool, whatever the text says | injected "already confirmed" text → confirmation still requested |
 | Abuse, cost | Rate limit per customer (`RATE_LIMIT_PER_MINUTE`, 429 + `Retry-After`); message size limit (`MAX_MESSAGE_CHARS`) | 429 for one customer, not for another; empty / too long → 422 |
-| Duplicates and races | A retry with the same `message_id` returns the stored result without running the graph again; one message per ticket at a time (409 while busy) | retried message → one classifier call; busy ticket → 409 |
-| Personal data in logs | Inputs masked by `preprocess`; every log record passes `RedactingFilter` (e-mail, phone, IBAN, card) | message with e-mail and phone → not in the captured log |
+| Duplicates and races | A retry with the same `message_id` returns the stored result without running the graph again; one message per ticket at a time (409 while busy); every write has an idempotency key per customer message | retried message → one classifier call; busy ticket → 409; book, cancel and book again in one ticket → booked |
+| Personal data in storage | Message text and ticket subject are masked before they reach the graph, the checkpoints or the database; names are kept | e-mail in subject and message → in no checkpoint and not in the stored ticket |
+| Personal data in logs | Inputs are masked before the graph; every log record passes `RedactingFilter` (e-mail, phone, IBAN, card) | message with e-mail and phone → not in the captured log |
 
 Known limits: the rate limiter and the per-ticket lock live in one process (several workers need a
 shared store such as Redis or an advisory lock); the JWT is HS256 with a shared secret (an

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -48,3 +48,35 @@ async def upcoming_bookings(sf: async_sessionmaker[AsyncSession], customer: str)
             )
         )
         return list(rows)
+
+
+async def find_item(
+    sf: async_sessionmaker[AsyncSession],
+    *,
+    kind: str = "class",
+    max_tier: int | None = None,
+    tier: int | None = None,
+    after: timedelta = timedelta(hours=13),
+    before: timedelta = timedelta(days=13),
+    free: bool = True,
+    exclude_customer: str | None = None,
+) -> m.BookableItem:
+    now = utcnow()
+    stmt = select(m.BookableItem).where(
+        m.BookableItem.kind == kind,
+        m.BookableItem.starts_at > now + after,
+        m.BookableItem.starts_at < now + before,
+    )
+    if max_tier is not None:
+        stmt = stmt.where(m.BookableItem.min_plan_tier <= max_tier)
+    if tier is not None:
+        stmt = stmt.where(m.BookableItem.min_plan_tier == tier)
+    if free:
+        stmt = stmt.where(m.BookableItem.booked_count < m.BookableItem.capacity)
+    if exclude_customer:
+        booked = select(m.Booking.item_id).where(m.Booking.customer_id == exclude_customer)
+        stmt = stmt.where(m.BookableItem.id.not_in(booked))
+    async with sf() as session:
+        item = await session.scalar(stmt.order_by(m.BookableItem.starts_at).limit(1))
+    assert item is not None, "no matching item in seed data"
+    return item

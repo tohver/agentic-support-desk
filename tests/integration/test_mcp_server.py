@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from typing import Any
 
 import httpx2
@@ -13,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from support_agent.auth import issue_token
 from support_agent.tools.mcp_server import build_mcp_server
-from tests.integration.conftest import ANNA, BEN, TENANT
+from tests.integration.conftest import ANNA, BEN, TENANT, find_item, upcoming_bookings
 
 
 @asynccontextmanager
@@ -97,6 +98,25 @@ async def test_write_tool_is_idempotent_with_request_id(
     assert second.structured_content is not None
     assert first.structured_content["ok"] is True
     assert second.structured_content.get("replayed") is True
+
+
+async def test_class_can_be_booked_again_without_request_id(
+    sf: async_sessionmaker[AsyncSession],
+) -> None:
+    item = await find_item(sf, max_tier=1, exclude_customer=BEN, after=timedelta(days=1))
+    async with mcp_client(sf, issue_token(BEN, TENANT)) as client:
+        first = await client.call_tool("book_class", {"item_id": item.id})
+        assert first.structured_content is not None
+        booking = first.structured_content["data"]["booking_id"]
+        await client.call_tool("cancel_booking", {"booking_id": booking})
+        assert booking not in await upcoming_bookings(sf, BEN)
+        again = await client.call_tool("book_class", {"item_id": item.id})
+        twice = await client.call_tool("book_class", {"item_id": item.id})
+    assert again.structured_content is not None
+    assert again.structured_content["ok"] is True
+    assert "replayed" not in again.structured_content
+    assert twice.structured_content is not None
+    assert twice.structured_content["error"] == "conflict"  # the business rule, not the key
 
 
 async def test_rejects_missing_token(sf: async_sessionmaker[AsyncSession]) -> None:

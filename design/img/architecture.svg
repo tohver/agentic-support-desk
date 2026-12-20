@@ -14,7 +14,7 @@
 <text x="365.0" y="220.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">JWT identity</text>
 <text x="365.0" y="238.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">rate limit</text>
 <text x="365.0" y="256.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">ticket lock</text>
-<text x="365.0" y="274.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">SSE progress</text>
+<text x="365.0" y="274.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">PII masking</text>
 <rect x="40" y="752" width="180" height="76" rx="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5" />
 <text x="130.0" y="786.0" font-size="15" font-weight="600" fill="#0f172a" text-anchor="middle">External AI clients</text>
 <text x="130.0" y="805.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">MCP over HTTP</text>
@@ -34,7 +34,7 @@
 <text x="455" y="616" font-size="12" font-weight="400" fill="#475569" text-anchor="end">history</text>
 <rect x="765" y="136" width="240" height="62" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
 <text x="885.0" y="163.0" font-size="15" font-weight="600" fill="#0f172a" text-anchor="middle">Preprocess</text>
-<text x="885.0" y="182.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">PII masking · language · small talk</text>
+<text x="885.0" y="182.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">language · small talk</text>
 <rect x="530" y="254" width="220" height="66" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" />
 <text x="640.0" y="283.0" font-size="15" font-weight="600" fill="#0f172a" text-anchor="middle">Classifier</text>
 <text x="640.0" y="302.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="middle">topic, urgency, sentiment</text>

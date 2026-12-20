@@ -13,6 +13,7 @@ import pytest
 from support_agent.api.service import AppServices
 from support_agent.config import Settings
 from support_agent.graph.deps import utcnow
+from support_agent.graph.runner import thread_config
 from support_agent.observability.logging import RedactingFilter
 from tests.api.conftest import ANNA, BEN, Auth
 from tests.graph.fakes import Brain, call, classification, reply
@@ -271,6 +272,20 @@ async def test_logs_do_not_contain_personal_data(
     assert caplog.text  # the graph logged its decisions
     assert "anna.k@example.com" not in caplog.text
     assert "1234567" not in caplog.text
+
+
+async def test_stored_data_does_not_contain_personal_data(
+    client: httpx.AsyncClient, auth: Auth, services: AppServices
+) -> None:
+    body = {"subject": "Write to anna.k@example.com"}
+    ticket = (await client.post("/tickets", json=body, headers=auth())).json()["ticket_id"]
+    text = "My e-mail is anna.k@example.com, how do I freeze?"
+    await client.post(f"/tickets/{ticket}/messages", json={"text": text}, headers=auth())
+    stored = (await client.get(f"/tickets/{ticket}", headers=auth())).json()
+    assert stored["subject"] == "Write to [EMAIL]"
+    history = [s async for s in services.graph.aget_state_history(thread_config(ticket))]
+    assert history
+    assert "anna.k@example.com" not in repr(history) + repr(stored)
 
 
 def test_redacting_filter_masks_arguments_and_exceptions() -> None:

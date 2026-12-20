@@ -51,7 +51,7 @@ The models describe and write; code decides (engineering rule 1).
 | Which tool, which arguments | large LLM | `nodes/account.py` |
 | Is the action allowed? | tool services (policy in code), customer id bound from the token | `tools/services.py` |
 | Does the action run? | the **customer**, through `interrupt()` for booking, cancelling, freezing, cancelling the membership | `nodes/account.py` |
-| What the customer confirms | code, from account data (class, club, time, whether a fee applies) | `preview_action()` |
+| What the customer confirms | code, from account data: class, club, time and price or fee; freeze dates and cost; the day the membership ends | `CustomerServices.preview()` |
 | Must a human take over? | tool flag (`requires_escalation`), rules, limits; the model can ask but never cancel an escalation | `_finish()`, `rules.py` |
 | Team, priority, response time | rules + the tenant's SLA table; only the internal note is written by the LLM | `nodes/escalation.py` |
 | Ticket status | outcome enum → status mapping | `nodes/persist.py` |
@@ -100,6 +100,9 @@ tools   → runs cancel_booking with idempotency key → account → reply → p
   re-executes from the top on resume.
 * Only a real boolean `true` approves; anything else counts as "no".
 * A new message while a confirmation is pending is refused (`PendingConfirmationError`).
+* The idempotency key is ticket + customer message + tool + arguments. A resumed or repeated step
+  replays the stored result; a later message is a new request, so a class can be booked again after
+  it was cancelled. The business rules refuse real duplicates ("You are already booked").
 * Text in the customer message cannot skip the step: the check is in code, not in the prompt
   (tested with an injection message).
 
@@ -111,7 +114,10 @@ See [ADR-005](adr/ADR-005-human-in-the-loop.md).
   (so "cancel the first one" can use the ids listed before), and a short digest of older turns.
 * Tool calls whose results are missing are dropped before the call (the API would reject them).
 * The knowledge agent and the classifier see only the customer/agent text, not tool traffic.
-* Customer text is PII-masked before it reaches a prompt, the checkpoint or the database.
+* Customer text is PII-masked before it enters the graph (`customer_message()` in `runner.py`), so
+  it never reaches a prompt, a checkpoint or the database. Masking in the first node alone is too
+  late: LangGraph writes the input to a checkpoint before any node runs. `preprocess` masks again for
+  direct graph calls.
 
 ## Limits and failure handling
 
@@ -135,7 +141,7 @@ See [ADR-005](adr/ADR-005-human-in-the-loop.md).
 
 `tests/graph/` runs the real graph with a scripted `BaseChatModel` (structured outputs and tool calls
 go through LangChain's own parsing), a stub knowledge search and the real tool services on a
-rolled-back database. 40 graph tests cover every route, each supervisor escalation rule, re-routing
+rolled-back database. The graph tests cover every route, each supervisor escalation rule, re-routing
 (once, then escalate), interrupt → approve / decline, injected text, the tool-escalation flag
 overriding the model, the tool-loop limit, repeated failures, follow-ups that reuse earlier ids, PII
 masking, ticket ownership, unsupported answers, the calibrated threshold and translation for

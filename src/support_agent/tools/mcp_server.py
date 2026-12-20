@@ -1,15 +1,15 @@
 """FastMCP server exposing the same customer services to external MCP clients.
 
 Identity comes only from the verified bearer token (claims `sub` and `tenant`); no tool accepts a
-customer id. Write tools take an optional `request_id` used for idempotency.
+customer id. Write tools take an optional `request_id`: repeating it replays the stored result.
+Without one every call is a new request, and only the business rules stop a duplicate.
 
 Run:  uv run python -m support_agent.tools.mcp_server   (Streamable HTTP on :8765/mcp)
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
+import uuid
 from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
@@ -68,11 +68,8 @@ def build_mcp_server(
             sf, tenant_id=str(token.claims["tenant"]), customer_id=str(token.claims["sub"]), now=now
         )
 
-    def key(svc: CustomerServices, tool: str, request_id: str | None, **args: Any) -> str:
-        if request_id:
-            return f"mcp:{svc.customer_id}:{tool}:{request_id}"
-        digest = hashlib.sha256(json.dumps(args, sort_keys=True, default=str).encode()).hexdigest()
-        return f"mcp:{svc.customer_id}:{tool}:{digest[:20]}"
+    def key(svc: CustomerServices, tool: str, request_id: str | None) -> str:
+        return f"mcp:{svc.customer_id}:{tool}:{request_id or uuid.uuid4().hex}"
 
     @mcp.tool(annotations=READ_ONLY)
     async def get_profile() -> dict[str, Any]:
@@ -105,14 +102,14 @@ def build_mcp_server(
     async def book_class(item_id: str, request_id: str | None = None) -> dict[str, Any]:
         """Book a class by item_id."""
         svc = services()
-        k = key(svc, "book_class", request_id, item_id=item_id)
+        k = key(svc, "book_class", request_id)
         return (await svc.book_class(item_id, idempotency_key=k)).compact()
 
     @mcp.tool(annotations=_write_hints("cancel_booking"))
     async def cancel_booking(booking_id: str, request_id: str | None = None) -> dict[str, Any]:
         """Cancel a booking; late cancellations may cost a fee."""
         svc = services()
-        k = key(svc, "cancel_booking", request_id, booking_id=booking_id)
+        k = key(svc, "cancel_booking", request_id)
         return (await svc.cancel_booking(booking_id, idempotency_key=k)).compact()
 
     @mcp.tool(annotations=_write_hints("freeze_membership"))
@@ -121,7 +118,7 @@ def build_mcp_server(
     ) -> dict[str, Any]:
         """Freeze the membership from start_date for a number of days."""
         svc = services()
-        k = key(svc, "freeze_membership", request_id, start_date=start_date, days=days)
+        k = key(svc, "freeze_membership", request_id)
         return (await svc.freeze_membership(start_date, days, idempotency_key=k)).compact()
 
     @mcp.tool(annotations=_write_hints("cancel_membership"))
@@ -138,7 +135,7 @@ def build_mcp_server(
     ) -> dict[str, Any]:
         """Request a refund; the refund policy decides approval or billing review."""
         svc = services()
-        k = key(svc, "request_refund", request_id, payment_id=payment_id, amount=amount)
+        k = key(svc, "request_refund", request_id)
         return (
             await svc.request_refund(payment_id, reason, idempotency_key=k, amount=amount)
         ).compact()

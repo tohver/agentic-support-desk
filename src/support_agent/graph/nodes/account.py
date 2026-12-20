@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
@@ -27,6 +28,7 @@ from langchain_core.messages import (
 from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 
 from support_agent.graph.common import (
     company_of,
@@ -49,6 +51,8 @@ from support_agent.graph.state import (
 from support_agent.llm import cache_tail_kwargs, resilient
 from support_agent.tools.registry import SPECS, build_customer_tools
 from support_agent.tools.services import CustomerServices
+
+log = logging.getLogger(__name__)
 
 SYSTEM = """You are the {company} account assistant. You can read and change the CURRENT
 customer's account with the tools; they are already bound to this customer.
@@ -141,23 +145,17 @@ def customer_services(deps: GraphDeps, ticket: TicketInfo) -> CustomerServices:
     )
 
 
-async def preview_action(
-    services: CustomerServices, tool: str, args: dict[str, Any], now: datetime
-) -> str:
+async def preview_action(services: CustomerServices, tool: str, args: dict[str, Any]) -> str:
     """What the customer is asked to confirm, built from account data (fees decided by code)."""
-    if tool == "cancel_booking":
-        listing = await services.list_bookings(limit=25)
-        bookings = listing.data.get("bookings", []) if listing.ok else []
-        match = next((b for b in bookings if b["booking_id"] == args.get("booking_id")), None)
-        if match is not None:
-            free = now < datetime.fromisoformat(match["free_cancellation_until"])
-            fee = "free of charge" if free else "a late-cancellation fee applies"
-            when = f"{datetime.fromisoformat(match['starts_at']):%a %d %b %H:%M}"  # local time
-            return f"Cancel {match['title']} at {match['club']} on {when} ({fee})"
-    return summarise_action(tool, args)
+    try:
+        summary = await services.preview(tool, args)
+    except (KeyError, ValueError, TypeError, OverflowError, SQLAlchemyError) as exc:
+        log.warning("no preview for %s: %r", tool, exc)
+        summary = None
+    return summary or summarise_action(tool, args)
 
 
-def account_tools(deps: GraphDeps, ticket: TicketInfo) -> list[BaseTool]:
+def account_tools(deps: GraphDeps, ticket: TicketInfo, message_id: str) -> list[BaseTool]:
     services = customer_services(deps, ticket)
 
     async def search_knowledge(query: str) -> str:
@@ -171,7 +169,7 @@ def account_tools(deps: GraphDeps, ticket: TicketInfo) -> list[BaseTool]:
         description="Search the help-centre articles (policies, fees, how-tos).",
         metadata={"writes": False, "destructive": False},
     )
-    return [*build_customer_tools(services, ticket.ticket_id), kb_tool]
+    return [*build_customer_tools(services, ticket.ticket_id, message_id), kb_tool]
 
 
 def _context(state: GraphState, digest: str | None, today: str) -> str:
@@ -204,7 +202,7 @@ def build_account_agent(deps: GraphDeps) -> NodeFn:
             log_decision(state, "account", "tool_limit", rounds=turn.tool_rounds)
             return {"turn": {"escalation_trigger": f"more than {s.max_tool_rounds} tool rounds"}}
 
-        tools = account_tools(deps, state["ticket"])
+        tools = account_tools(deps, state["ticket"], turn.message_id)
         # "any" forces a tool call where the provider allows it; models that reject forced tool
         # choice (Claude 5.x) get "auto" from the factory, hence the one reminder below.
         model = resilient(
@@ -310,14 +308,14 @@ def build_tools_node(deps: GraphDeps) -> NodeFn:
                     tool_call_id=call["id"] or "",
                     tool=call["name"],
                     args=call["args"],
-                    summary=await preview_action(services, call["name"], call["args"], deps.now()),
+                    summary=await preview_action(services, call["name"], call["args"]),
                     agent_message=text_of(last).strip() or None,
                     requested_at=deps.now(),
                 )
                 decisions[call["id"] or ""] = approved(interrupt(request.model_dump(mode="json")))
 
         # 2. Execute.
-        table = {t.name: t for t in account_tools(deps, state["ticket"])}
+        table = {t.name: t for t in account_tools(deps, state["ticket"], turn.message_id)}
         failed_before = {_signature(r.tool, r.args) for r in turn.tool_calls if not r.ok}
         records = list(turn.tool_calls)
         messages: list[ToolMessage] = []

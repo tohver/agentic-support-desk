@@ -426,7 +426,101 @@ class CustomerServices:
         ]
         return ToolResult.success(f"{len(reqs)} refund request(s).", refund_requests=reqs)
 
-    # ------------------------------------------------------------------ writes
+    # ------------------------------------------------------------------ previews and shared rules
+
+    async def preview(self, tool: str, args: dict[str, Any]) -> str | None:
+        """What the customer is asked to confirm, from account data and the same rules the write
+        uses. None if the target is unknown or the arguments are invalid: the write refuses them.
+        """
+        async with self.session_factory() as session:
+            policy = await self._get_policy(session)
+            match tool:
+                case "book_class":
+                    return await self._preview_booking(session, str(args["item_id"]), policy)
+                case "cancel_booking":
+                    return await self._preview_cancellation(
+                        session, str(args["booking_id"]), policy
+                    )
+                case "freeze_membership":
+                    start, days = date.fromisoformat(str(args["start_date"])), int(args["days"])
+                    end = start + timedelta(days=days)
+                    return (
+                        f"Freeze the membership for {days} days, from {start:%d %b %Y} until "
+                        f"{end:%d %b %Y} ({_money(self._freeze_fee(days, policy))} EUR in total; "
+                        "bookings in that time are cancelled free of charge)"
+                    )
+                case "cancel_membership":
+                    sub = await self._subscription(session)
+                    if sub is None:
+                        return None
+                    ends = self._cancellation_date(sub, policy)
+                    return f"Cancel the membership; it ends on {ends:%d %b %Y}"
+        return None
+
+    async def _preview_booking(
+        self, session: AsyncSession, item_id: str, policy: dict[str, Any]
+    ) -> str | None:
+        row = (
+            await session.execute(
+                select(m.BookableItem, m.Club)
+                .join(m.Club, m.BookableItem.club_id == m.Club.id)
+                .where(m.BookableItem.id == item_id, m.BookableItem.tenant_id == self.tenant_id)
+            )
+        ).first()
+        if row is None:
+            return None
+        item, club = row
+        price = f"{_money(item.price)} EUR" if item.price else "no extra charge"
+        when = self._local(item.starts_at, policy)
+        return f"Book {item.title} at {club.name} on {when:%a %d %b %H:%M} ({price})"
+
+    async def _preview_cancellation(
+        self, session: AsyncSession, booking_id: str, policy: dict[str, Any]
+    ) -> str | None:
+        row = (
+            await session.execute(
+                select(m.BookableItem, m.Club)
+                .join(m.Booking, m.Booking.item_id == m.BookableItem.id)
+                .join(m.Club, m.BookableItem.club_id == m.Club.id)
+                .where(
+                    m.Booking.id == booking_id,
+                    m.Booking.customer_id == self.customer_id,
+                    m.Booking.status == ACTIVE_BOOKING,
+                    m.BookableItem.starts_at > self.now(),
+                )
+            )
+        ).first()
+        if row is None:
+            return None
+        item, club = row
+        if not self._is_late(item, policy) or item.kind == "sauna":
+            cost = "free of charge"
+        elif item.kind == "personal_training":
+            cost = "late cancellation: the session is charged in full"
+        else:
+            cost = f"a late-cancellation fee of {_money(self._late_fee(policy))} EUR applies"
+        when = self._local(item.starts_at, policy)
+        return f"Cancel {item.title} at {club.name} on {when:%a %d %b %H:%M} ({cost})"
+
+    def _is_late(self, item: m.BookableItem, policy: dict[str, Any]) -> bool:
+        window = timedelta(hours=self._cancel_window_hours(item, policy))
+        return item.starts_at - self.now() < window
+
+    @staticmethod
+    def _late_fee(policy: dict[str, Any]) -> Decimal:
+        return Decimal(str(policy.get("late_cancel_fee", 5)))
+
+    @staticmethod
+    def _freeze_fee(days: int, policy: dict[str, Any]) -> Decimal:
+        return Decimal(str(policy.get("freeze_fee_per_month", 4))) * math.ceil(days / 30)
+
+    def _cancellation_date(self, sub: m.Subscription, policy: dict[str, Any]) -> datetime:
+        """First end of a billing period after the notice period."""
+        notice = timedelta(days=int(policy.get("cancel_notice_days", 30)))
+        effective = sub.current_period_end
+        while effective < self.now() + notice:
+            effective += timedelta(days=30)
+        return effective
 
     @staticmethod
     def _cancel_window_hours(item: m.BookableItem, policy: dict[str, Any]) -> int:
@@ -434,6 +528,7 @@ class CustomerServices:
             return int(policy.get("pt_cancel_window_hours", 24))
         return int(policy.get("class_cancel_window_hours", 12))
 
+    # ------------------------------------------------------------------ writes
     @never_raises
     async def book_class(self, item_id: str, idempotency_key: str) -> ToolResult:
         async def apply(session: AsyncSession) -> _Change:
@@ -536,7 +631,8 @@ class CustomerServices:
                         "The class is full. You can join the waitlist in the app.",
                     )
                 )
-            booking_id = f"bkg_{now:%y%m%d%H%M%S}_{item.id[-5:]}_{self.customer_id[-4:]}"
+            # microseconds: the same class can be booked again right after a cancellation
+            booking_id = f"bkg_{now:%y%m%d%H%M%S%f}_{item.id[-5:]}_{self.customer_id[-4:]}"
             before = {"classes_used": sub.classes_used_this_period, "booked": item.booked_count}
             session.add(
                 m.Booking(
@@ -606,7 +702,7 @@ class CustomerServices:
                 )
             sub = await self._subscription(session, lock=True)
             window = self._cancel_window_hours(item, policy)
-            late = item.starts_at - now < timedelta(hours=window)
+            late = self._is_late(item, policy)
             before = {"status": booking.status.value}
             booking.cancelled_at = now
             item.booked_count = max(0, item.booked_count - 1)
@@ -637,7 +733,7 @@ class CustomerServices:
                 )
             else:
                 booking.status = m.BookingStatus.LATE_CANCELLED
-                fee = Decimal(str(policy.get("late_cancel_fee", 5)))
+                fee = self._late_fee(policy)
                 session.add(
                     m.Payment(
                         id=f"pay_fee_{booking.id[4:]}",
@@ -731,7 +827,7 @@ class CustomerServices:
                 item.booked_count = max(0, item.booked_count - 1)
                 if item.kind == "class":
                     sub.classes_used_this_period = max(0, sub.classes_used_this_period - 1)
-            fee = Decimal(str(policy.get("freeze_fee_per_month", 4))) * math.ceil(days / 30)
+            fee = self._freeze_fee(days, policy)
             result = ToolResult.success(
                 f"Membership frozen from {start_date.isoformat()} until "
                 f"{end.date().isoformat()}. The freeze costs "
@@ -766,10 +862,7 @@ class CustomerServices:
                         f"{sub.cancels_at.date().isoformat()}.",
                     )
                 )
-            notice = timedelta(days=int(policy.get("cancel_notice_days", 30)))
-            effective = sub.current_period_end
-            while effective < self.now() + notice:
-                effective += timedelta(days=30)
+            effective = self._cancellation_date(sub, policy)
             before = {"auto_renew": sub.auto_renew, "cancels_at": None}
             sub.cancel_at_period_end, sub.auto_renew, sub.cancels_at = True, False, effective
             result = ToolResult.success(
