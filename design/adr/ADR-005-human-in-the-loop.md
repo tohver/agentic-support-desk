@@ -19,12 +19,13 @@ customer message can try to talk it out of asking.
 2. The `tools` node calls LangGraph's `interrupt()` for every destructive call of a step **before**
    any tool of that step runs. The thread is checkpointed in PostgreSQL and can be resumed by any
    process, also after a restart.
-3. The confirmation text is built by code from account data (`preview_action`): class, club,
-   time and whether a fee applies. It does not depend on the model describing the action correctly.
+3. The confirmation text is built by code from account data (`CustomerServices.preview`), with the
+   same rules the write uses: class, club, time and price or fee, freeze dates and cost, the day the
+   membership ends. It does not depend on the model describing the action correctly.
 4. The client resumes with `Command(resume={"approved": true|false})`. Only a real boolean `true`
    approves. A declined call returns a structured `not_confirmed` result to the model.
-5. Every write also has an idempotency key (ticket + tool + normalised arguments), so a retried
-   or replayed step cannot cancel or charge twice.
+5. Every write also has an idempotency key (ticket + customer message + tool + normalised
+   arguments), so a retried or replayed step cannot cancel or charge twice. See "Revision".
 6. While a confirmation is pending, new messages on the thread are refused until it is answered.
 
 ## Alternatives considered
@@ -44,3 +45,13 @@ customer message can try to talk it out of asking.
   free of side effects before that point. Tests cover approve, decline, injection, the pending-message
   guard and resume after a simulated restart.
 * The API must check that the person answering the confirmation owns the thread.
+
+## Revision (2026-12-20)
+
+* **The key now includes the customer message.** Without it, "book, cancel, book again" in one ticket
+  replayed the first booking: the customer read "Booked", but no booking existed. Within one message
+  a repeated call still replays. Across messages the business rules refuse duplicates (already booked,
+  already cancelled, freeze already scheduled, payment already refunded).
+* **Every destructive tool has a full preview.** Only cancelling a booking had one; booking showed the
+  internal item id. The late-cancellation text now also matches the rules for sauna (free) and
+  personal training (charged in full).

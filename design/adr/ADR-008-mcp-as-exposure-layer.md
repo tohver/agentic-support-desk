@@ -26,3 +26,7 @@ bound in; the MCP server takes the customer identity from its auth context.
 * One place enforces business rules and identity binding; no serialisation hop inside the process.
 * If agents ever need to consume *remote* MCP servers, a ~60-line adapter (`fastmcp.Client.list_tools`
   → `StructuredTool`) is enough, and an MCP client test already exercises the server.
+* Write tools accept a `request_id`; repeating it replays the stored result. Without one, every call is
+  a new request and only the business rules stop a duplicate.
+* The server has no confirmation step of its own. Destructive tools are marked as such
+  (`destructiveHint`), and the MCP client is responsible for asking the user.

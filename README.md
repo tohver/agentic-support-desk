@@ -69,9 +69,9 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     C->>API: POST /tickets/:id/messages "Cancel my HIIT class"
-    API->>API: verify JWT, rate limit, ticket ownership and lock
+    API->>API: verify JWT, rate limit, ticket ownership and lock, mask PII
     API->>G: run the turn (thread = ticket)
-    G->>G: preprocess: mask PII
+    G->>G: preprocess: language, small talk
     par in parallel
         G->>LLM: classify (small model, structured output)
     and
@@ -153,7 +153,7 @@ uv run python scripts/check_models.py    # verifies profile, models, embeddings,
 uv run alembic upgrade head
 uv run python scripts/seed_db.py         # committed synthetic data (idempotent)
 uv run python scripts/ingest.py          # chunk + embed + index the knowledge base
-uv run pytest                            # 337 deterministic tests, no API key needed
+uv run pytest                            # 348 deterministic tests, no API key needed
 uv run python -m support_agent.api       # API on :8000 (OpenAPI docs at /docs)
 uv run --group ui streamlit run ui/app.py   # demo UI on :8501
 uv run python scripts/chat.py --customer cus_0002   # or talk to the graph in the terminal
@@ -227,7 +227,7 @@ scripts/             data generation, ingestion, evaluation, calibration, benchm
 data/seed, data/eval synthetic data and labelled evaluation sets (committed)
 reports/             evaluation and benchmark reports; reports/runs/ holds the recorded runs
 design/              architecture, RAG, evaluation, performance, API, ADRs
-tests/               unit (179), integration (93), graph (46), API (19)
+tests/               unit (179), integration (101), graph (48), API (20)
 ```
 
 ## Known limitations
