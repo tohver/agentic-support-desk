@@ -45,24 +45,7 @@ latency may differ.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    CH[Channel / demo UI] -->|JWT, SSE| API[FastAPI<br/>auth · rate limit · idempotency]
-    API --> G
-    subgraph G[LangGraph turn]
-        direction TB
-        PRE[preprocess<br/>PII mask] --> FAN[classifier ║ context ║ query + early search]
-        FAN --> SUP{supervisor<br/>rules in code}
-        SUP --> KA[knowledge agent<br/>evidence gate · answer · groundedness · confidence]
-        SUP --> AA[account agent<br/>tools · confirmation interrupt]
-        SUP --> ESC[escalation<br/>team · SLA · hand-off note]
-    end
-    G --> PG[(PostgreSQL + pgvector<br/>app data · KB index · checkpoints · memory store)]
-    G -.-> LF[Langfuse traces]
-    API -.-> PROM[Prometheus /metrics]
-    MCP[MCP server] --> SVC[tool services]
-    AA --> SVC --> PG
-```
+![System architecture: API, LangGraph turn, tool services, MCP server, models, observability and PostgreSQL](design/img/architecture.svg)
 
 One PostgreSQL holds the business data, the vector and full-text index, the LangGraph
 checkpoints (threads survive restarts) and the long-term memory store
